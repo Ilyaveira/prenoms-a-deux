@@ -1,0 +1,11 @@
+{
+  "name": "Prénoms à deux", "short_name": "Prénoms", "lang": "fr",
+  "description": "Choisir un prénom à deux, avec les chiffres de l’INSEE.",
+  "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f1f4f8", "theme_color": "#f1f4f8",
+  "icons": [
+    { "src": "icons/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

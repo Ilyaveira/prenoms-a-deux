@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{base}/documents {
+    // Un seul espace existe : celui qui porte votre code secret. Tout le reste est refusé.
+    match /espaces/{code} {
+      function autorise() { return code == 'VOTRE_CODE_SECRET'; }
+
+      match /prenoms/{id} {
+        allow read, delete: if autorise();
+        allow create, update: if autorise()
+          && request.resource.data.prenom is string
+          && request.resource.data.prenom.size() <= 60;
+      }
+
+      // Historique : un vote s'ajoute, il ne se modifie pas et ne s'efface pas.
+      match /votes/{id} {
+        allow read: if autorise();
+        allow create: if autorise()
+          && request.resource.data.keys().hasOnly(['prenom', 'qui', 'note', 'commentaire', 'at'])
+          && request.resource.data.qui in ['p1', 'p2']
+          && request.resource.data.note in ['adore', 'aime', 'neutre', 'non', 'veto']
+          && request.resource.data.commentaire.size() <= 1000
+          && request.resource.data.at is int;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+node_modules/
+liste-initiale.json
+prenoms-*.json
+prenoms-*.csv
+votes-*.csv

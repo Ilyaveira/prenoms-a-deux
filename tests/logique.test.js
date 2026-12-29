@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as I from '../js/insee.js';
+import * as L from '../js/logique.js';
+
+const idx = I.indexer(JSON.parse(readFileSync(new URL('../data/insee.json', import.meta.url))));
+
+test('INSEE : aucune valeur nulle, négative ou non arrondie à 5', () => {
+  for (const e of idx.parNom.values()) for (const g of [...e.G, ...e.F]) for (const v of g.v) assert.ok(v === null || (v > 0 && v % 5 === 0));
+});
+test('INSEE : une année absente reste null, jamais 0', () => {
+  const mini = I.indexer({ edition: 2025, annees: [2023, 2024, 2025], lignes: ['ÉMILE;1;10,,5', 'EMILE;1;5,,', 'ZOTIQUE;1;;1901;5'] });
+  const f = I.frequence(mini, 'emile');
+  assert.deepEqual(f.G.total, [15, null, 5]);
+  assert.equal(f.F, null);
+  assert.equal(f.G.graphies.length, 2);
+  const z = I.frequence(mini, 'Zotique').G;
+  assert.equal(z.recent, false); assert.deepEqual(z.dernier, { an: 1901, val: 5 }); assert.equal(z.derniere, null);
+  assert.equal(I.valeurTri('G', f), 5); assert.equal(I.valeurTri('M', { G: null, F: null }), null);
+});
+test('orthographes proches rapprochées, pas additionnées', () => {
+  assert.equal(I.cleProche('Philippe'), I.cleProche('Filipe'));
+  assert.ok(I.orthographesProches(idx, 'Yanis').some((x) => x.nom === 'IANIS'));
+  assert.notEqual(I.plier('Yanis'), I.plier('Ianis'));
+});
+test('tendance : seuils et petits effectifs', () => {
+  assert.equal(I.tendance([5, 5, 5, 10, 10, 10]), null);
+  assert.equal(I.tendance([100, 100, null, 100, 100, 100]), null);
+  assert.equal(I.tendance([100, 100, 100, 130, 130, 130]).sens, 'hausse');
+  assert.equal(I.tendance([100, 100, 100, 95, 105, 100]).sens, 'stable');
+});
+test('tranches : chaque valeur tombe dans une seule tranche', () => {
+  for (const v of [null, 5, 45, 50, 195, 200, 995, 1000, 9000]) assert.equal(I.TRANCHES.filter((t) => t.test(v)).length, 1);
+});
+
+const J = 24 * 3600 * 1000, now = 1e12;
+const sit = (a, b, age = 1) => {
+  const votes = [];
+  if (a) votes.push({ id: 'a', prenom: 'x', qui: 'p1', note: a, at: now - age * J });
+  if (b) votes.push({ id: 'b', prenom: 'x', qui: 'p2', note: b, at: now - J });
+  return L.situation({}, L.grouper(votes).get('x'), 'p1', 8, now);
+};
+test('le vote de l’autre est masqué avant mon vote et à la réévaluation', () => {
+  const s = sit(null, 'veto');
+  assert.equal(s.categorie, 'amoi'); assert.equal(s.sien, null); assert.equal(s.sienExiste, true);
+  assert.equal(sit('aime', 'veto', 60).categorie, 'masque'); assert.equal(sit('aime', 'veto', 60).sien, null);
+  assert.equal(sit('aime', 'veto').categorie, 'veto');
+});
+test('catégories de synthèse', () => {
+  assert.equal(sit('adore', 'aime').categorie, 'consensus');
+  assert.equal(sit('aime', 'non').categorie, 'desaccord');
+  assert.equal(sit('adore', 'neutre').categorie, 'desaccord');
+  assert.equal(sit('aime', 'neutre').categorie, 'tiede');
+  assert.equal(sit('non', 'non').categorie, 'tiede');
+  assert.equal(sit('aime', null).categorie, 'alautre');
+  assert.equal(sit('veto', null).categorie, 'veto');
+});
+test('seul le dernier vote compte, l’historique reste', () => {
+  const g = L.grouper([{ id: '2', prenom: 'x', qui: 'p1', note: 'non', at: 2 }, { id: '1', prenom: 'x', qui: 'p1', note: 'adore', at: 1 }]).get('x');
+  assert.equal(g.p1.length, 2); assert.equal(g.p1.at(-1).note, 'non');
+});
+test('liste collée', () => {
+  assert.deepEqual(L.lireListe('- jean-paul\n2. Zoé (préférée), zoe; élodie.').map((x) => x.prenom), ['Jean-paul', 'Zoé', 'Élodie']);
+});
+test('invitation et configuration Firebase', () => {
+  const f = L.lireConfigFirebase('const firebaseConfig = {\n apiKey: "k-1",\n projectId: "p",\n appId: "1:2" };');
+  const c = { firebase: f, code: L.genererCode(), profils: ['Zoé', 'Léo'] };
+  assert.match(c.code, /^[a-z2-9]{26}$/);
+  assert.deepEqual(L.lireInvitation('https://x.fr/#' + L.creerInvitation(c)), c);
+  assert.equal(L.lireInvitation('n’importe quoi'), null); assert.equal(L.lireConfigFirebase('rien'), null);
+});
+test('sauvegarde : refuse un autre fichier, écarte les votes invalides', () => {
+  assert.throws(() => L.lireSauvegarde('{}'));
+  const d = L.lireSauvegarde(JSON.stringify({ format: 'prenoms-a-deux', prenoms: [{ prenom: 'Zoé' }], votes: [{ id: 'abcdefgh', prenom: 'zoe', qui: 'p3', note: 'aime', at: 1 }] }));
+  assert.equal(d.prenoms[0].id, 'zoe'); assert.equal(d.votes.length, 0);
+});
