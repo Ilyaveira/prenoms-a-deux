@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as I from '../js/insee.js';
 import * as L from '../js/logique.js';
+import { fusionner } from '../js/fiches.js';
 
 const idx = I.indexer(JSON.parse(readFileSync(new URL('../data/insee.json', import.meta.url))));
 
@@ -93,4 +94,22 @@ test('enrichissement : ne remplit que les champs vides, liens https seulement', 
   assert.equal(d.enrichir, true); assert.equal(d.prenoms[0].connus[0].url, ''); assert.equal(d.prenoms[0].refs.length, 1);
   const v = L.champsManquants({ origine: 'À moi', connus: [] }, d.prenoms[0]);
   assert.deepEqual(Object.keys(v).sort(), ['connus', 'refs', 'signification']);
+});
+
+test('Sigles : deux lettres, davantage si elles sont identiques', () => {
+  assert.deepEqual(L.sigles(['Camille', 'Dominique']), ['Ca', 'Do']);
+  assert.deepEqual(L.sigles(['Marie', 'Marc']), ['Mari', 'Marc']);
+  assert.deepEqual(L.sigles(['Éli', 'Elise']), ['Éli', 'Elis']);
+  assert.deepEqual(L.sigles(['Lou', 'Lou']), ['Lou', 'Lou']);
+});
+
+test('Fiches de l’app : elles complètent sans remplacer la saisie', () => {
+  const b = { o: 'Latine', s: '« Lumière »', c: [['A B', 'peintre', 'https://x']], r: [['Src', 'https://s']] };
+  const vide = fusionner({ id: 'x', origine: '', signification: '' }, b);
+  assert.equal(vide.origine, 'Latine'); assert.equal(vide.refs.length, 1); assert.equal(vide.connus[0].nom, 'A B');
+  const mien = fusionner({ id: 'x', origine: 'Mon texte', signification: '' }, b);
+  assert.equal(mien.origine, 'Mon texte'); assert.equal(mien.signification, ''); // pas de mélange de deux origines
+  assert.equal(fusionner({ id: 'x', origine: 'À moi' }, { e: 'Du latin' }).extrait, '');
+  assert.equal(fusionner({ id: 'x' }, { v: ['Lina', 'De…'] }).proche.nom, 'Lina');
+  assert.equal(fusionner(mien, undefined), mien);
 });

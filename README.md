@@ -43,7 +43,16 @@ Le **rang** porte sur les 5 dernières années. Il est calculé par l'app sur ce
 
 ## Origines, significations et personnes connues
 
-Un fichier de sauvegarde qui contient `"enrichir": true` complète les fiches existantes (**Réglages → Importer un JSON**) : il n'ajoute aucun prénom et n'écrase aucun champ déjà rempli. Champs reconnus par fiche : `origine`, `signification`, `connus` (`nom`, `desc`, `url`) et `refs` (`nom`, `url`). Les liens doivent être en `https`. Citez vos sources dans `refs` : elles s'affichent dans la fiche.
+`data/fiches/` contient environ 10 000 fiches, rangées par initiale et affichées automatiquement quand un prénom est au catalogue. Elles sont générées avec les mêmes règles pour tous les prénoms du fichier de l'INSEE, et ne sont jamais écrites dans votre base : ce que vous saisissez dans une fiche les remplace à l'affichage.
+
+- **200 plus donnés de chaque sexe, et quelques autres** : origine et signification résumées à la main.
+- **Autres prénoms** : extrait cité du Wiktionnaire, ou langue d'origine indiquée par le Wiktionary anglais.
+- **Orthographe non trouvée** : étymologie d'une orthographe proche, signalée comme un rapprochement automatique.
+- **Personnes connues** : Wikidata, scientifiques et philosophes d'abord, triés par nombre d'éditions de Wikipédia. Sélection automatique, qui peut contenir des erreurs.
+
+Un champ sans source reste vide. Sources et licences : [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing/fr) (CC0) ; textes du [Wiktionnaire](https://fr.wiktionary.org), du [Wiktionary anglais](https://en.wiktionary.org) et de [Wikipédia](https://fr.wikipedia.org), abrégés ou adaptés, sous [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), licence qui s'applique aussi à `data/fiches/`. Chaque fiche renvoie à ses pages sources. Les données des Wiktionnaires proviennent des exports de [kaikki.org](https://kaikki.org), décembre 2026.
+
+Un fichier de sauvegarde qui contient `"enrichir": true` peut aussi compléter vos fiches (**Réglages → Importer un JSON**), sans ajouter de prénom ni écraser un champ rempli. Champs reconnus : `origine`, `signification`, `connus` (`nom`, `desc`, `url`) et `refs` (`nom`, `url`).
 
 ## Développement
 

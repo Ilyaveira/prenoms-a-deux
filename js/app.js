@@ -1,6 +1,7 @@
 import * as I from './insee.js';
 import * as L from './logique.js';
 import * as D from './donnees.js';
+import * as Fi from './fiches.js';
 import { miniCourbe, courbe, evolution } from './graphes.js';
 
 // ---------- Outils
@@ -24,11 +25,12 @@ const sauverCfg = () => localStorage.setItem(CLE_CFG, JSON.stringify(cfg));
 
 let insee = null, groupes = new Map(), dernierToast, invitationUrl = '';
 const filtres = { texte: '', genre: '', tag: '', tranche: '', tri: 'alpha', statut: 'actifs' };
-let ongletSynthese = 'consensus';
+let ongletSynthese = 'consensus', vueSynthese = 'apercu', caseOuverte = '';
 const rapide = { mode: 'todo', genre: '', tag: '', file: null, i: 0, commentaire: '' };
 
 const nomDe = (qui) => cfg.profils[qui === 'p1' ? 0 : 1];
 const moi = () => cfg.moi;
+const sigle = (qui) => L.sigles(cfg.profils)[qui === 'p1' ? 0 : 1];
 const situ = (p) => L.situation(p, groupes.get(p.id), moi(), cfg.semaines);
 const actifs = () => [...D.etat.prenoms.values()].filter((p) => !p.archive);
 const tousTags = () => [...new Set([...D.etat.prenoms.values()].flatMap((p) => p.tags || []))].sort((a, b) => a.localeCompare(b, 'fr'));
@@ -75,7 +77,7 @@ const joli = (nom, f) => casse((f.G?.graphies[0] || f.F?.graphies[0])?.graphie |
 function badgesVote(p, s = situ(p)) {
   const a = s.mien ? h`<span title="${nomDe(moi())}">${L.NOTE[s.mien.note].emoji}</span>` : h`<span class="creux" title="Pas encore voté">·</span>`;
   const b = s.sien ? h`<span title="${nomDe(L.autre(moi()))}">${L.NOTE[s.sien.note].emoji}</span>` : h`<span class="creux" title="${s.sienExiste ? 'Vote masqué' : 'Pas encore voté'}">${s.sienExiste ? '🔒' : '·'}</span>`;
-  return h`<span class="votes"><span class="q">${nomDe(moi())[0]}</span>${a}<span class="q">${nomDe(L.autre(moi()))[0]}</span>${b}</span>`;
+  return h`<span class="votes"><span class="q">${sigle(moi())}</span>${a}<span class="q">${sigle(L.autre(moi()))}</span>${b}</span>`;
 }
 const rangee = (p) => {
   const pr = prochesListe(p).filter((x) => x.v !== null).sort((a, b) => b.v - a.v).slice(0, 2);
@@ -114,12 +116,14 @@ const vues = {
     return h`<header class="tete"><h1>Catalogue</h1><a class="btn plein" href="#/ajouter">Ajouter</a></header>${barre(true)}<div id="liste">${contenuListe()}</div>`;
   },
   synthese() {
-    return h`<header class="tete"><h1>Synthèse</h1></header><div class="puces" role="group" aria-label="Vues">${VUES.map((v) => h`<button data-a="onglet" data-v="${v.id}" aria-pressed="${v.id === ongletSynthese}">${v.nom} <b>${v.liste().length}</b></button>`)}</div>
-      ${barre(false)}<div id="liste">${contenuListe()}</div>`;
+    const bouton = (v, n) => h`<button data-a="vuesynthese" data-v="${v}" aria-pressed="${v === vueSynthese}">${n}</button>`;
+    return h`<header class="tete"><h1>Synthèse</h1><div class="bascule" role="group" aria-label="Présentation">${bouton('apercu', 'Aperçu')}${bouton('listes', 'Listes')}</div></header>
+      ${vueSynthese === 'apercu' ? h`<div class="selects"><select data-f="genre" aria-label="Genre">${optGenres(filtres.genre)}</select><select data-f="tag" aria-label="Tag">${optTags(filtres.tag)}</select></div>`
+      : h`<div class="puces" role="group" aria-label="Vues">${VUES.map((v) => h`<button data-a="onglet" data-v="${v.id}" aria-pressed="${v.id === ongletSynthese}">${v.nom} <b>${v.liste().length}</b></button>`)}</div>${barre(false)}`}<div id="liste">${contenuListe()}</div>`;
   },
   voter() {
     if (!rapide.file) construireFile();
-    const p = courant();
+    const p0 = courant(), p = p0 && Fi.complet(p0);
     const tete = h`<header class="tete"><h1>Vote rapide</h1><span class="doux">${rapide.file.length ? `${Math.min(rapide.i + 1, rapide.file.length)} / ${rapide.file.length}` : ''}</span></header>
       <div class="selects trois"><select data-r="mode" aria-label="Prénoms à voter">${[['todo', 'À voter'], ['nouveaux', 'Jamais votés'], ['refaire', 'À réévaluer'], ['tous', 'Tous']].map(([a, b]) => opt(a, b, rapide.mode))}</select>
       <select data-r="genre" aria-label="Genre">${optGenres(rapide.genre)}</select><select data-r="tag" aria-label="Tag">${optTags(rapide.tag)}</select></div>`;
@@ -128,7 +132,7 @@ const vues = {
         ${D.etat.prenoms.size ? h`<button class="btn" data-a="toutrevoter">Revoter sur tous les prénoms</button> <a class="btn" href="#/synthese">Voir la synthèse</a>` : h`<a class="btn plein" href="#/ajouter">Ajouter des prénoms</a> <button class="btn" data-a="fichier">Importer un fichier</button>`}</div>`;
     }
     return h`${tete}<article class="carte"><p class="genre">${L.GENRES[p.genre || '']}</p><h2 class="grand">${p.prenom}</h2>
-      ${freqLignes(p)}${p.origine || p.signification ? h`<p class="sens">${[p.origine, p.signification].filter(Boolean).join(' · ')}</p>` : ''}
+      ${freqLignes(p)}${p.origine || p.signification ? h`<p class="sens">${[p.origine, p.signification].filter(Boolean).join(' · ')}</p>` : p.extrait ? h`<p class="sens deux">${p.extrait}</p>` : ''}
       ${tagsHTML(p)}<a class="lien" href="#/p/${p.id}">Voir la fiche</a></article>
       ${boutonsVote('voterapide', p.id, null)}
       <textarea data-commentaire rows="1" placeholder="Commentaire facultatif" aria-label="Commentaire facultatif" maxlength="1000">${rapide.commentaire}</textarea>
@@ -149,8 +153,8 @@ const vues = {
       <section><h2>Naissances en France</h2>${frequenceDetail(p)}</section>
       <section><h2>Évolution de nos avis</h2>${histo.length ? h`${brut(evolution(series))}<p class="legende">${series.map((x) => h`<span class="${x.classe}"><i></i>${x.nom}</span>`)}</p>
         <ul class="histo">${histo.map((v) => h`<li><span class="e">${L.NOTE[v.note].emoji}</span><span><b>${nomDe(v.qui)}</b> : ${L.NOTE[v.note].nom} <span class="doux">${jour(v.at)} à ${heure(v.at)}</span>${v.commentaire ? h`<br>${v.commentaire}` : ''}</span></li>`)}</ul>` : h`<p class="doux">Aucun vote à afficher pour l’instant.</p>`}</section>
-      ${aPropos(p)}
-      <section><details><summary><b>Modifier la fiche</b></summary><form data-form="fiche" data-id="${id}">
+      ${aPropos(Fi.complet(p))}
+      <section><details><summary><b>Modifier la fiche</b></summary><form data-form="fiche" data-id="${id}"><p class="doux">Ce que vous écrivez ici remplace le texte fourni par l’app. Un champ vide garde celui de l’app.</p>
         <label>Genre<select name="genre">${[opt('', 'Non précisé', p.genre), opt('G', 'Garçon', p.genre), opt('F', 'Fille', p.genre), opt('M', 'Mixte', p.genre)]}</select></label>
         ${[['origine', 'Origine'], ['signification', 'Signification'], ['personnes', 'Personnes connues'], ['notes', 'Notes libres']].map(([k, n]) => h`<label>${n}<textarea name="${k}" rows="${k === 'notes' ? 3 : 1}">${p[k]}</textarea></label>`)}
         <label>Tags, séparés par des virgules<input name="tags" value="${(p.tags || []).join(', ')}" list="tags"></label>
@@ -202,10 +206,10 @@ function choixProfil() {
 }
 
 function aPropos(p) {
-  if (!p.origine && !p.signification && !p.personnes && !p.notes && !p.source && !p.connus?.length) return h`<section><h2>À propos</h2><p class="doux">Non renseigné.</p></section>`;
+  if (!p.origine && !p.signification && !p.personnes && !p.notes && !p.source && !p.connus?.length && !p.extrait && !p.proche) return h`<section><h2>À propos</h2><p class="doux">Non renseigné.</p></section>`;
   const bloc = (t, v) => (v ? h`<h3>${t}</h3><p class="texte">${v}</p>` : '');
   const lien = (nom, url) => (/^https:\/\//.test(url || '') ? h`<a href="${url}" target="_blank" rel="noopener">${nom}</a>` : nom);
-  return h`<section><h2>À propos</h2>${bloc('Origine', p.origine)}${bloc('Signification', p.signification)}
+  return h`<section><h2>À propos</h2>${bloc('Origine', p.origine)}${bloc('Signification', p.signification)}${p.extrait ? h`<h3>Étymologie, extrait du Wiktionnaire</h3><p class="texte">« ${p.extrait} »</p>` : ''}${p.proche ? h`<h3>Étymologie</h3><p class="texte">Non trouvée pour « ${p.prenom} ». Pour l’orthographe proche « ${p.proche.nom} » : ${p.proche.texte}</p><p class="doux">Rapprochement automatique : l’origine peut différer.</p>` : ''}
     ${p.connus?.length || p.personnes ? h`<h3>Personnes connues</h3>${p.personnes ? h`<p class="texte">${p.personnes}</p>` : ''}<ul class="connus">${(p.connus || []).map((c) => h`<li>${lien(c.nom, c.url)}${c.desc ? h`<span class="doux">${c.desc}</span>` : ''}</li>`)}</ul>` : ''}
     ${bloc('Notes', p.notes)}${bloc('Source de l’idée', p.source)}${p.refs?.length ? h`<p class="doux">Sources : ${p.refs.map((x, i) => h`${i ? ', ' : ''}${lien(x.nom || x.url, x.url)}`)}.</p>` : ''}</section>`;
 }
@@ -221,12 +225,12 @@ function frequenceDetail(p) {
     return h`<h3>${casse(SEXE[s])} : ${valeur(x.derniere)} en ${insee.edition}</h3>${rangDetail(p, s)}
       ${x.recent ? h`${brut(courbe(x.total, insee.annees, `Naissances de ${SEXE[s]} par an`))}<p>${tendanceHTML(x.tendance, true)}</p>` : h`<p>Non communiqué de ${insee.annees[0]} à ${insee.edition}. Dernière année publiée : ${x.dernier.an} (≈ ${nb(x.dernier.val)}).</p>`}`;
   })}
-  <div class="defile"><table><caption>Nombre de naissances par an, « ${p.prenom} » toutes accentuations confondues</caption><thead><tr><th scope="col">Année</th>${sx.map((s) => h`<th scope="col">${casse(SEXE[s])}</th>`)}</tr></thead>
-    <tbody>${insee.annees.map((a, i) => [a, i]).reverse().map(([a, i]) => h`<tr><th scope="row">${a}</th>${sx.map((s) => { const v = f[s]?.total[i] ?? null; return h`<td class="${v === null ? 'nc' : ''}">${valeur(v)}</td>`; })}</tr>`)}</tbody></table></div>
+  <details><summary>Naissances par an, de ${insee.annees[0]} à ${insee.edition}</summary><div class="defile"><table><caption>Nombre de naissances par an, « ${p.prenom} » toutes accentuations confondues</caption><thead><tr><th scope="col">Année</th>${sx.map((s) => h`<th scope="col">${casse(SEXE[s])}</th>`)}</tr></thead>
+    <tbody>${insee.annees.map((a, i) => [a, i]).reverse().map(([a, i]) => h`<tr><th scope="row">${a}</th>${sx.map((s) => { const v = f[s]?.total[i] ?? null; return h`<td class="${v === null ? 'nc' : ''}">${valeur(v)}</td>`; })}</tr>`)}</tbody></table></div>${aideInsee()}<p class="doux">Le rang est calculé par l’app sur ces effectifs arrondis, accentuations réunies : il peut différer un peu du classement annuel de l’INSEE.</p></details>
   ${sx.filter((s) => f[s]?.graphies.length > 1).map((s) => h`<details><summary>Détail par orthographe (${SEXE[s]})</summary><div class="defile"><table><thead><tr><th scope="col">Année</th>${f[s].graphies.map((g) => h`<th scope="col">${casse(g.graphie)}</th>`)}</tr></thead>
     <tbody>${insee.annees.map((a, i) => [a, i]).reverse().map(([a, i]) => h`<tr><th scope="row">${a}</th>${f[s].graphies.map((g) => h`<td class="${g.v[i] === null ? 'nc' : ''}">${g.v[i] === null ? NC : nb(g.v[i])}</td>`)}</tr>`)}</tbody></table></div><p class="doux">Le total additionne ces chiffres arrondis ; les orthographes non communiquées n’y sont pas comptées.</p></details>`)}
   ${pr.length ? h`<h3>Orthographes proches</h3><p class="doux">Rapprochement automatique, compté à part.</p><ul class="proches">${pr.map((x) => h`<li><b>${x.nom}</b> ${['G', 'F'].filter((s) => x.f[s]?.recent).map((s) => { const y = x.f[s]; return h`<span>${SEXE[s]} : ${y.derniere !== null ? `≈ ${nb(y.derniere)} en ${insee.edition}` : `${NC} en ${insee.edition}, ≈ ${nb(y.dernier.val)} en ${y.dernier.an}`}</span>`; })}${x.f.G?.recent || x.f.F?.recent ? '' : h`<span>${NC} sur les 10 dernières années</span>`}</li>`)}</ul>` : ''}
-  ${aideInsee()}<p class="doux">Le rang est calculé par l’app sur ces effectifs arrondis, accentuations réunies : il peut différer un peu du classement annuel de l’INSEE.</p><p class="doux">Source : Insee, Fichier des prénoms, naissances de 1900 à ${insee.edition}.</p>`;
+  <p class="doux">Source : Insee, Fichier des prénoms, naissances de 1900 à ${insee.edition}.</p>`;
 }
 
 // ---------- Synthèse
@@ -246,12 +250,51 @@ function contenuListe() {
     const base = [...D.etat.prenoms.values()].filter((p) => !!p.archive === (filtres.statut === 'archives'));
     return listeHTML(filtrer(base), D.etat.prenoms.size ? 'Aucun prénom ne correspond à ces filtres.' : 'Le catalogue est vide. Ajoutez des prénoms ou importez un fichier dans les réglages.');
   }
+  if (vueSynthese === 'apercu') return apercu();
   const v = VUES.find((x) => x.id === ongletSynthese), base = v.liste(), masques = actifs().filter((p) => situ(p).categorie === 'masque').length;
   const aide = v.id === 'refaire' ? `Votre dernier vote date de plus de ${plur(cfg.semaines, 'semaine')}.` : v.id === 'classement' ? 'Somme de vos deux derniers votes : J’adore 2, J’aime bien 1, Pas fermé à l’idée 0, Plutôt pas −1, Non −2. Les vetos sont exclus.' : v.aide;
   const l = filtrer(base);
   if (v.id === 'classement' && filtres.tri === 'alpha') l.sort((a, b) => L.score(situ(b)) - L.score(situ(a)) || a.prenom.localeCompare(b.prenom, 'fr'));
   return h`<p class="doux">${aide}</p>${masques && ['consensus', 'desaccord', 'tiede', 'veto', 'classement'].includes(v.id) ? h`<p class="alerte">${plur(masques, 'prénom masqué', 'prénoms masqués')} : votre vote est à refaire avant de revoir l’avis de ${nomDe(L.autre(moi()))}. <button class="lien" data-a="reevaluer">Réévaluer</button></p>` : ''}
     ${v.id === 'refaire' && base.length ? h`<button class="btn plein" data-a="reevaluer">Réévaluer maintenant</button>` : ''}${listeHTML(l, base.length ? 'Aucun prénom ne correspond à ces filtres.' : v.vide)}`;
+}
+
+/** Vue d'ensemble. Seuls les votes déjà dévoilés entrent dans la carte, les coups de cœur et les profils. */
+function apercu() {
+  const l = actifs().filter((p) => (!filtres.genre || (p.genre || '?') === filtres.genre) && duTag(p, filtres.tag)).map((p) => ({ p, s: situ(p) }));
+  if (!l.length) return h`<p class="vide">Aucun prénom dans cette sélection.</p>`;
+  const lui = L.autre(moi()), qui = ['p1', 'p2'], vus = l.filter((x) => x.s.sien), rg = (v) => (v.note === 'neutre' ? 'ouvert' : v.note);
+  const nom = ({ p }) => h`<a href="#/p/${p.id}">${p.prenom}</a>`;
+  const alpha = (a, b) => a.p.prenom.localeCompare(b.p.prenom, 'fr');
+  const jauge = (n, c = '') => h`<span class="jauge ${c}"><i style="width:${brut((100 * n / l.length).toFixed(1))}%"></i></span>`;
+  // Coups de cœur
+  const cc = l.filter((x) => x.s.categorie === 'consensus').sort(alpha), MAX = 24;
+  const paliers = [[4, '💚💚', 'Vous adorez tous les deux'], [3, '💚👍', 'L’un adore, l’autre aime bien'], [2, '👍👍', 'Vous aimez bien tous les deux']].map(([n, e, t]) => ({ n, e, t, x: cc.filter((x) => L.score(x.s) === n) })).filter((k) => k.x.length);
+  // Carte des avis
+  const cases = new Map();
+  for (const x of vus) { const k = `${rg(x.s.mien)}|${rg(x.s.sien)}`; cases.set(k, [...(cases.get(k) || []), x]); }
+  const max = Math.max(1, ...[...cases.values()].map((x) => x.length)), ouverte = cases.get(caseOuverte);
+  const titre = (k) => { const [a, b] = k.split('|'); return `${nomDe(moi())} : ${L.NOTE[a].nom} · ${nomDe(lui)} : ${L.NOTE[b].nom}`; };
+  // Répartition
+  const lignes = [['consensus', 'Consensus'], ['desaccord', 'À discuter'], ['tiede', 'Sans élan'], ['veto', 'Vetos'], ['amoi', 'À moi de voter'], ['alautre', `En attente de ${nomDe(lui)}`], ['masque', 'À réévaluer pour revoir l’avis']]
+    .map(([id, n]) => ({ id, n, k: l.filter((x) => x.s.categorie === id).length })).filter((x) => x.k || !['masque', 'veto'].includes(x.id));
+  const part = (q, id) => vus.filter((x) => rg(q === moi() ? x.s.mien : x.s.sien) === id).length;
+  return h`<section><h2>Où en êtes-vous ?</h2>
+      ${qui.map((q) => { const n = l.filter((x) => groupes.get(x.p.id)?.[q].length).length; return h`<div class="ligne"><span>${nomDe(q)}</span>${jauge(n, q)}<span class="val">${nb(n)} / ${nb(l.length)}</span></div>`; })}<p class="doux">Prénoms votés au moins une fois.</p></section>
+    <section><h2>Vos coups de cœur communs</h2>${paliers.length ? paliers.map((k) => h`<h3><span class="e2">${k.e}</span> ${k.t} <span class="doux">${nb(k.x.length)}</span></h3><p class="mur m${k.n}">${k.x.slice(0, MAX).map(nom)}</p>${k.x.length > MAX ? h`<p class="doux">Et ${nb(k.x.length - MAX)} de plus. <button class="lien" data-a="versliste" data-v="consensus">Voir tout le consensus</button></p>` : ''}`)
+      : h`<p class="doux">Ils apparaîtront ici dès que vous aimerez un même prénom tous les deux.</p>`}</section>
+    <section><h2>Carte de vos avis</h2>${vus.length ? h`<p class="doux">Touchez une case pour voir les prénoms. Le cadre entoure ceux que vous aimez tous les deux.</p>
+      <table class="carte-avis"><caption><b>${nomDe(moi())}</b> en colonnes, <b>${nomDe(lui)}</b> en lignes</caption><thead><tr><td></td>${L.NOTES.map((n) => h`<th scope="col" title="${n.nom}">${n.emoji}</th>`)}</tr></thead>
+      <tbody>${L.NOTES.map((b, j) => h`<tr><th scope="row" title="${b.nom}">${b.emoji}</th>${L.NOTES.map((a, i) => {
+        const k = `${a.id}|${b.id}`, n = cases.get(k)?.length || 0, f = n ? Math.round(18 + 82 * n / max) : 0;
+        const cadre = i < 2 && j < 2 ? ` cadre${i ? ' cd' : ' cg'}${j ? ' cb' : ' ch'}` : '';
+        return h`<td class="${cadre}">${n ? h`<button data-a="case" data-v="${k}" aria-pressed="${k === caseOuverte}" aria-label="${titre(k)} : ${plur(n, 'prénom')}" class="${f > 55 ? 'fort' : ''}" style="--f:${brut(String(f))}%">${nb(n)}</button>` : ''}</td>`;
+      })}</tr>`)}</tbody></table>
+      <div id="case" role="status">${ouverte ? h`<h3>${plur(ouverte.length, 'prénom')}</h3><p class="doux">${titre(caseOuverte)}</p><p class="mur">${[...ouverte].sort(alpha).map(nom)}</p>` : ''}</div>`
+      : h`<p class="doux">La carte se remplira avec les prénoms que vous aurez évalués tous les deux.</p>`}</section>
+    <section><h2>Répartition</h2>${lignes.map((x) => h`<button class="ligne" data-a="versliste" data-v="${x.id === 'masque' ? 'refaire' : x.id}"><span>${x.n}</span>${jauge(x.k)}<span class="val">${nb(x.k)}</span></button>`)}<p class="doux">Chaque prénom en lice est compté une seule fois. Touchez une ligne pour ouvrir la liste.</p></section>
+    ${vus.length ? h`<section><h2>Vos façons de voter</h2><p class="doux">Sur ${vus.length > 1 ? `les ${nb(vus.length)} prénoms évalués` : 'le prénom évalué'} par vous deux.</p>${qui.map((q) => h`<h3>${nomDe(q)}</h3><div class="parts" aria-hidden="true">${L.NOTES.map((n) => { const k = part(q, n.id); return k ? h`<i class="n-${n.id}" style="flex-grow:${k}"></i>` : ''; })}</div>
+      <p class="detail">${L.NOTES.map((n) => h`<span title="${n.nom}"><i class="n-${n.id}"></i>${n.emoji} ${nb(part(q, n.id))}</span>`)}</p>`)}</section>` : ''}`;
 }
 
 // ---------- Vote rapide
@@ -292,6 +335,9 @@ const tri = () => [...D.etat.prenoms.values()].sort((a, b) => a.prenom.localeCom
 // ---------- Actions
 const actions = {
   retour: () => (history.length > 1 ? history.back() : (location.hash = '#/catalogue')),
+  vuesynthese: (d) => { vueSynthese = d.v; rendre(true); },
+  versliste: (d) => { vueSynthese = 'listes'; ongletSynthese = d.v; filtres.texte = filtres.tranche = ''; rendre(true); scrollTo(0, 0); },
+  case: (d) => { caseOuverte = caseOuverte === d.v ? '' : d.v; $('#liste').innerHTML = ech(contenuListe()); $(`[data-a=case][data-v="${d.v}"]`)?.focus({ preventScroll: true }); },
   onglet: (d) => { ongletSynthese = d.v; rendre(true); },
   reevaluer: () => lancerFile('refaire'),
   toutrevoter: () => lancerFile('tous'),
@@ -319,7 +365,7 @@ const actions = {
     const an = (s) => insee.annees.map((a) => `${SEXE[s]} ${a} (arrondi à 5)`);
     const der = (p, q) => groupes.get(p.id)?.[q].at(-1);
     telecharger(`prenoms-${date()}.csv`, L.versCSV([['Prénom', 'Genre', 'Origine', 'Signification', 'Personnes connues', 'Notes', 'Tags', 'Source', 'Écarté', ...['p1', 'p2'].flatMap((q) => [`Dernier vote ${nomDe(q)}`, `Date ${nomDe(q)}`]), ...an('G'), ...an('F'), `Rang garçons ${periode()}`, `Rang filles ${periode()}`],
-      ...tri().map((p) => { const f = freq(p); return [p.prenom, L.GENRES[p.genre || ''], p.origine, p.signification, [p.personnes, ...(p.connus || []).map((c) => `${c.nom}${c.desc ? ` (${c.desc})` : ''}`)].filter(Boolean).join(' ; '), p.notes, (p.tags || []).join(', '), p.source, p.archive ? 'oui' : 'non',
+      ...tri().map(Fi.complet).map((p) => { const f = freq(p); return [p.prenom, L.GENRES[p.genre || ''], p.origine || p.extrait, p.signification, [p.personnes, ...(p.connus || []).map((c) => `${c.nom}${c.desc ? ` (${c.desc})` : ''}`)].filter(Boolean).join(' ; '), p.notes, (p.tags || []).join(', '), p.source, p.archive ? 'oui' : 'non',
         ...['p1', 'p2'].flatMap((q) => { const v = der(p, q); return v ? [L.NOTE[v.note].nom, new Date(v.at).toISOString()] : ['', '']; }), ...['G', 'F'].flatMap((s) => insee.annees.map((_, i) => f[s]?.total[i] ?? NC)), ...['G', 'F'].map((s) => I.rang(insee, p.prenom, s)?.rang ?? `au-delà de ${I.RANG_MAX}`)]; })]), 'text/csv');
   },
   csvv: () => telecharger(`votes-${date()}.csv`, L.versCSV([['Date', 'Prénom', 'Votant', 'Vote', 'Commentaire'], ...[...D.etat.votes.values()].sort((a, b) => a.at - b.at).map((v) => [new Date(v.at).toISOString(), D.etat.prenoms.get(v.prenom)?.prenom || v.prenom, nomDe(v.qui), L.NOTE[v.note].nom, v.commentaire])]), 'text/csv'),
@@ -448,7 +494,9 @@ function demarrerDonnees() {
   D.ouvrir(cfg).then(() => rendre()).catch((e) => { Object.assign(D.etat, { statut: 'erreur', erreur: `Synchronisation impossible : ${e.message}` }); rendre(true); });
 }
 let nbVus = 0;
+Fi.surFiches(() => rendre());
 D.surChangement(() => {
+  Fi.charger([...D.etat.prenoms.keys()]);
   groupes = L.grouper(D.etat.votes.values());
   if (D.etat.prenoms.size !== nbVus) { nbVus = D.etat.prenoms.size; if (rapide.file && !rapide.file.length) rapide.file = null; }
   rendre();

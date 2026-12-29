@@ -1,6 +1,6 @@
 // Réseau d'abord (l'app reste à jour), copie locale si le réseau manque ou tarde.
 const CACHE = 'prenoms-v1';
-const FICHIERS = ['./', 'css/style.css', 'js/app.js', 'js/insee.js', 'js/logique.js', 'js/donnees.js', 'js/graphes.js',
+const FICHIERS = ['./', 'css/style.css', 'js/app.js', 'js/insee.js', 'js/logique.js', 'js/donnees.js', 'js/graphes.js', 'js/fiches.js',
   'vendor/firebase.js', 'data/insee.json', 'firestore.rules', 'manifest.webmanifest', 'icons/icone.svg', 'icons/icone-192.png', 'icons/icone-180.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting())));

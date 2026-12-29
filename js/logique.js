@@ -13,6 +13,13 @@ const ANCIENNE = { id: 'neutre', emoji: '😐', nom: 'Neutre', pts: 0 };
 export const NOTE = Object.fromEntries([...NOTES, ANCIENNE].map((n) => [n.id, n]));
 export const GENRES = { G: 'Garçon', F: 'Fille', M: 'Mixte', '': 'Genre non précisé' };
 export const autre = (qui) => (qui === 'p1' ? 'p2' : 'p1');
+/** Deux premières lettres de chaque prénom, davantage si elles sont identiques (Marie, Marc → Mari, Marc). */
+export function sigles([a, b]) {
+  const x = [...a], y = [...b], c = (l, k) => l.slice(0, k).join('');
+  let k = 2;
+  while (plier(c(x, k)) === plier(c(y, k)) && k < Math.max(x.length, y.length)) k++;
+  return [c(x, k), c(y, k)];
+}
 export const SEMAINE = 7 * 24 * 3600 * 1000;
 
 export const idPrenom = (s) => plier(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
