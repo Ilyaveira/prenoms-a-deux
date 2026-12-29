@@ -35,10 +35,10 @@ export function courbe(total, annees, titre) {
 /** Votes successifs. series : [{ classe, nom, votes }] */
 export function evolution(series) {
   const tous = series.flatMap((s) => s.votes);
-  const L = 340, H = 170, g = 34, d = 14, h = 14, b = 24;
+  const L = 340, H = 195, g = 34, d = 14, h = 14, b = 24;
   const t0 = Math.min(...tous.map((v) => v.at)), t1 = Math.max(...tous.map((v) => v.at));
   const x = (t) => (t1 === t0 ? (g + L - d) / 2 : g + 10 + ((t - t0) / (t1 - t0)) * (L - g - d - 20));
-  const y = (n) => h + ((2 - NOTE[n].pts) / 4) * (H - h - b);
+  const y = (n) => h + ((2 - (n === 'neutre' ? -0.5 : NOTE[n].pts)) / 5) * (H - h - b);
   const jour = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' });
   const dessin = series.map((s, k) => {
     const p = s.votes.map((v) => [x(v.at).toFixed(1), (y(v.note) + (series.length > 1 ? (k ? 2.5 : -2.5) : 0)).toFixed(1)]);

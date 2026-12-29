@@ -117,7 +117,7 @@ const vues = {
     if (!rapide.file) construireFile();
     const p = courant();
     const tete = h`<header class="tete"><h1>Vote rapide</h1><span class="doux">${rapide.file.length ? `${Math.min(rapide.i + 1, rapide.file.length)} / ${rapide.file.length}` : ''}</span></header>
-      <div class="selects"><select data-r="mode" aria-label="Prénoms à voter">${[['todo', 'À voter et à réévaluer'], ['nouveaux', 'Jamais votés'], ['refaire', 'À réévaluer'], ['tous', 'Tous']].map(([a, b]) => opt(a, b, rapide.mode))}</select>
+      <div class="selects trois"><select data-r="mode" aria-label="Prénoms à voter">${[['todo', 'À voter'], ['nouveaux', 'Jamais votés'], ['refaire', 'À réévaluer'], ['tous', 'Tous']].map(([a, b]) => opt(a, b, rapide.mode))}</select>
       <select data-r="genre" aria-label="Genre">${optGenres(rapide.genre)}</select><select data-r="tag" aria-label="Tag">${optTags(rapide.tag)}</select></div>`;
     if (!p) {
       return h`${tete}<div class="fini"><p>${D.etat.prenoms.size ? 'Rien à voter dans cette sélection.' : 'Le catalogue est vide.'}</p>
@@ -213,8 +213,8 @@ function frequenceDetail(p) {
 const cat = (...c) => () => actifs().filter((p) => c.includes(situ(p).categorie));
 const VUES = [
   { id: 'consensus', nom: 'Consensus', liste: cat('consensus'), aide: 'Vous aimez tous les deux.', vide: 'Pas encore de prénom aimé par vous deux.' },
-  { id: 'desaccord', nom: 'À discuter', liste: cat('desaccord'), aide: 'Au moins deux crans d’écart entre vos votes, sans veto.', vide: 'Aucun désaccord marqué.' },
-  { id: 'tiede', nom: 'Sans élan', liste: cat('tiede'), aide: 'Ni consensus, ni vrai désaccord.', vide: 'Aucun prénom ici.' },
+  { id: 'desaccord', nom: 'À discuter', liste: cat('desaccord'), aide: 'L’un aime, l’autre penche pour le non.', vide: 'Aucun désaccord marqué.' },
+  { id: 'tiede', nom: 'Sans élan', liste: cat('tiede'), aide: 'Ni consensus, ni désaccord : au moins un « pas fermé à l’idée », ou deux avis défavorables.', vide: 'Aucun prénom ici.' },
   { id: 'veto', nom: 'Vetos', liste: cat('veto'), aide: 'Le dernier vote de l’un de vous est un veto.', vide: 'Aucun veto visible.' },
   { id: 'amoi', nom: 'À moi de voter', liste: cat('amoi'), aide: 'Vous n’avez pas encore évalué ces prénoms.', vide: 'Vous avez voté partout.' },
   { id: 'alautre', nom: 'En attente', liste: cat('alautre'), aide: 'L’autre personne n’a pas encore évalué ces prénoms.', vide: 'Rien en attente.' },
@@ -227,7 +227,7 @@ function contenuListe() {
     return listeHTML(filtrer(base), D.etat.prenoms.size ? 'Aucun prénom ne correspond à ces filtres.' : 'Le catalogue est vide. Ajoutez des prénoms ou importez un fichier dans les réglages.');
   }
   const v = VUES.find((x) => x.id === ongletSynthese), base = v.liste(), masques = actifs().filter((p) => situ(p).categorie === 'masque').length;
-  const aide = v.id === 'refaire' ? `Votre dernier vote date de plus de ${plur(cfg.semaines, 'semaine')}.` : v.id === 'classement' ? 'Somme de vos deux derniers votes : J’adore 2, J’aime bien 1, Neutre 0, Non −1. Les vetos sont exclus.' : v.aide;
+  const aide = v.id === 'refaire' ? `Votre dernier vote date de plus de ${plur(cfg.semaines, 'semaine')}.` : v.id === 'classement' ? 'Somme de vos deux derniers votes : J’adore 2, J’aime bien 1, Pas fermé à l’idée 0, Plutôt pas −1, Non −2. Les vetos sont exclus.' : v.aide;
   const l = filtrer(base);
   if (v.id === 'classement' && filtres.tri === 'alpha') l.sort((a, b) => L.score(situ(b)) - L.score(situ(a)) || a.prenom.localeCompare(b.prenom, 'fr'));
   return h`<p class="doux">${aide}</p>${masques && ['consensus', 'desaccord', 'tiede', 'veto', 'classement'].includes(v.id) ? h`<p class="alerte">${plur(masques, 'prénom masqué', 'prénoms masqués')} : votre vote est à refaire avant de revoir l’avis de ${nomDe(L.autre(moi()))}. <button class="lien" data-a="reevaluer">Réévaluer</button></p>` : ''}

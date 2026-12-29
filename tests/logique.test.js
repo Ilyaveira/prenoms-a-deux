@@ -50,8 +50,10 @@ test('le vote de l’autre est masqué avant mon vote et à la réévaluation', 
 test('catégories de synthèse', () => {
   assert.equal(sit('adore', 'aime').categorie, 'consensus');
   assert.equal(sit('aime', 'non').categorie, 'desaccord');
-  assert.equal(sit('adore', 'neutre').categorie, 'desaccord');
+  assert.equal(sit('adore', 'plutotpas').categorie, 'desaccord');
   assert.equal(sit('aime', 'neutre').categorie, 'tiede');
+  assert.equal(sit('adore', 'ouvert').categorie, 'tiede');
+  assert.equal(sit('ouvert', 'non').categorie, 'tiede');
   assert.equal(sit('non', 'non').categorie, 'tiede');
   assert.equal(sit('aime', null).categorie, 'alautre');
   assert.equal(sit('veto', null).categorie, 'veto');

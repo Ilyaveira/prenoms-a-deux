@@ -18,7 +18,7 @@ service cloud.firestore {
         allow create: if autorise()
           && request.resource.data.keys().hasOnly(['prenom', 'qui', 'note', 'commentaire', 'at'])
           && request.resource.data.qui in ['p1', 'p2']
-          && request.resource.data.note in ['adore', 'aime', 'neutre', 'non', 'veto']
+          && request.resource.data.note in ['adore', 'aime', 'ouvert', 'plutotpas', 'neutre', 'non', 'veto']
           && request.resource.data.commentaire.size() <= 1000
           && request.resource.data.at is int;
         allow update, delete: if false;

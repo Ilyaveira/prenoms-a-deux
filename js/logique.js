@@ -3,11 +3,14 @@ import { plier } from './insee.js';
 export const NOTES = [
   { id: 'adore', emoji: '💚', nom: 'J’adore', pts: 2 },
   { id: 'aime', emoji: '👍', nom: 'J’aime bien', pts: 1 },
-  { id: 'neutre', emoji: '😐', nom: 'Neutre', pts: 0 },
-  { id: 'non', emoji: '👎', nom: 'Non', pts: -1 },
-  { id: 'veto', emoji: '⛔', nom: 'Veto', pts: -2 },
+  { id: 'ouvert', emoji: '🤔', nom: 'Pas fermé à l’idée', pts: 0 },
+  { id: 'plutotpas', emoji: '😕', nom: 'Plutôt pas', pts: -1 },
+  { id: 'non', emoji: '👎', nom: 'Non', pts: -2 },
+  { id: 'veto', emoji: '⛔', nom: 'Veto', pts: -3 },
 ];
-export const NOTE = Object.fromEntries(NOTES.map((n) => [n.id, n]));
+// « Neutre » n'est plus proposé, mais les votes déjà enregistrés restent lisibles tels quels.
+const ANCIENNE = { id: 'neutre', emoji: '😐', nom: 'Neutre', pts: 0 };
+export const NOTE = Object.fromEntries([...NOTES, ANCIENNE].map((n) => [n.id, n]));
 export const GENRES = { G: 'Garçon', F: 'Fille', M: 'Mixte', '': 'Genre non précisé' };
 export const autre = (qui) => (qui === 'p1' ? 'p2' : 'p1');
 export const SEMAINE = 7 * 24 * 3600 * 1000;
@@ -44,7 +47,7 @@ function categorie(p, mien, sien, visible) {
   if (sien.note === 'veto') return 'veto';
   const a = NOTE[mien.note].pts, b = NOTE[sien.note].pts;
   if (a > 0 && b > 0) return 'consensus';
-  if (Math.abs(a - b) >= 2) return 'desaccord';
+  if (a * b < 0) return 'desaccord';
   return 'tiede';
 }
 export const score = (s) => (s.mien && s.sien ? NOTE[s.mien.note].pts + NOTE[s.sien.note].pts : null);

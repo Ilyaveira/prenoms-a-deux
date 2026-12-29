@@ -24,6 +24,7 @@ label { display: block; margin: 12px 0; font-size: .9rem; color: var(--doux); }
 input, select, textarea { display: block; width: 100%; min-height: 44px; padding: 9px 11px; margin-top: 4px; border: 1px solid var(--trait); border-radius: 10px; background: var(--surf); color: var(--encre); font-size: 16px; }
 textarea { resize: vertical; }
 .selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 0 4px; } .selects select { margin: 0; padding: 6px 8px; text-overflow: ellipsis; } .selects select:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.selects.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); } .selects.trois select:last-child { grid-column: auto; }
 .barre { margin-bottom: 8px; }
 .liste, .histo, .proches { list-style: none; margin: 0; padding: 0; }
 .liste { background: var(--surf); border-radius: 14px; } .liste li + li { border-top: 1px solid var(--trait); }
@@ -45,8 +46,9 @@ summary { padding: 11px 0; } .proches li { padding: 7px 0; } .proches span { dis
 .tags { display: flex; flex-wrap: wrap; gap: 6px; } .tags span { border: 1px solid var(--trait); border-radius: 6px; padding: 1px 8px; font-size: .82rem; }
 .puces { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; } .puces button { min-height: 40px; padding: 6px 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--surf); } .puces [aria-pressed=true] { background: var(--action); color: var(--surAction); }
 .alerte { background: var(--alerte); border-radius: 10px; padding: 10px 12px; } .alerte .lien { padding: 0; }
-.carte { background: var(--surf); border-radius: 18px; padding: 20px; margin: 12px 0; } .carte .grand { margin: 4px 0 12px; }
-.notes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; } .notes button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 78px; padding: 8px 2px; border: 1px solid var(--trait); border-radius: 12px; background: var(--surf); font-size: .74rem; line-height: 1.2; } .notes span { font-size: 1.65rem; line-height: 1.2; } .notes button:active { background: var(--trait); } .notes .choisi { border: 2px solid var(--encre); }
+.carte { background: var(--surf); border-radius: 18px; padding: 10px 18px 6px; margin: 8px 0; } .carte .grand { margin: 0 0 8px; } .carte .genre { margin: 4px 0; } .carte .lien { padding: 6px 0; }
+.notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; } .notes button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; padding: 6px 2px; border: 1px solid var(--trait); border-radius: 12px; background: var(--surf); font-size: .82rem; line-height: 1.2; } .notes + textarea { margin-bottom: 12px; } @media (min-width: 560px) { .notes { grid-template-columns: repeat(6, 1fr); } }
+.notes span { font-size: 1.65rem; line-height: 1.2; } .notes button:active { background: var(--trait); } .notes .choisi { border: 2px solid var(--encre); }
 .vide, .fini { text-align: center; padding: 40px 12px; } .fini .btn { margin: 4px; }
 #onglets { position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--surf); border-top: 1px solid var(--trait); padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); z-index: 2; }
 #onglets a { flex: 0 1 150px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; font-size: .78rem; text-decoration: none; color: var(--doux); } #onglets a[aria-current] { color: var(--encre); font-weight: 700; } #onglets svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
