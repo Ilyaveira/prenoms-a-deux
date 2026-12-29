@@ -34,6 +34,17 @@ test('tranches : chaque valeur tombe dans une seule tranche', () => {
   for (const v of [null, 5, 45, 50, 195, 200, 995, 1000, 9000]) assert.equal(I.TRANCHES.filter((t) => t.test(v)).length, 1);
 });
 
+test('rang sur 5 ans : accentuations réunies, ex aequo, limite', () => {
+  const mini = I.indexer({ edition: 2025, annees: [2020, 2021, 2022, 2023, 2024, 2025], lignes: ['ÉMILE;1;900,10,,5,,', 'EMILE;1;,5,,,,', 'ZOE;1;,20,,,,', 'ZOE;2;,30,,,,', 'ANA;1;,50,,,,', 'LOU;1;,5,,,,', 'VIEUX;1;900,,,,,'] });
+  assert.deepEqual(I.rang(mini, 'Emile', 'G'), { rang: 2, total: 20 });
+  assert.equal(I.rang(mini, 'Zoé', 'G').rang, 2); assert.equal(I.rang(mini, 'Lou', 'G').rang, 4); assert.equal(I.rang(mini, 'Vieux', 'G'), null);
+  assert.deepEqual(I.plusDonnes(mini, 2).map((x) => x.graphie + x.genre), ['ANAG', 'ÉMILEG', 'ZOEM']);
+});
+test('les 200 plus donnés de chaque sexe', () => {
+  const t = I.plusDonnes(idx, 200), n = (s) => t.filter((x) => x.genre === s || x.genre === 'M').length;
+  assert.ok(n('G') >= 200 && n('F') >= 200); assert.equal(new Set(t.map((x) => L.idPrenom(x.graphie))).size, t.length);
+});
+
 const J = 24 * 3600 * 1000, now = 1e12;
 const sit = (a, b, age = 1) => {
   const votes = [];

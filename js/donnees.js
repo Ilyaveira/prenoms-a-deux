@@ -97,7 +97,11 @@ export function importer(d) {
   completer(d).catch(echec);
   return n;
 }
-export function supprimerPrenom(id) {
-  if (refs) fb.deleteDoc(fb.doc(refs.prenoms, id)).catch(echec);
-  else { etat.prenoms.delete(id); ecrireLocal(); prevenir(); }
+export function supprimerPrenoms(ids) {
+  if (!refs) { ids.forEach((id) => etat.prenoms.delete(id)); ecrireLocal(); prevenir(); return; }
+  for (let i = 0; i < ids.length; i += 400) {
+    const lot = fb.writeBatch(refs.db);
+    ids.slice(i, i + 400).forEach((id) => lot.delete(fb.doc(refs.prenoms, id)));
+    lot.commit().catch(echec);
+  }
 }

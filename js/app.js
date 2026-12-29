@@ -55,12 +55,14 @@ function tendanceHTML(t, long) {
   const pct = `${t.pct > 0 ? '+' : t.pct < 0 ? '−' : ''}${Math.abs(t.pct)} %`;
   return h`<span class="tendance" title="Moyenne des 3 dernières années comparée aux 3 précédentes">${FLECHE[t.sens]} ${pct}${long ? ` : moyenne ${insee.edition - 2}-${insee.edition} comparée à ${insee.edition - 5}-${insee.edition - 3}` : ''}</span>`;
 }
+const periode = () => `${insee.edition - I.NB_RANG + 1}-${insee.edition}`;
+const rangHTML = (p, s) => { const r = I.rang(insee, p.prenom, s); return r ? h` <span class="rg">rang ${r.rang}</span>` : ''; };
 function freqLignes(p) {
   const f = freq(p);
   return h`<span class="freq">${I.sexesAffiches(p.genre, f).map((s) => {
     const x = f[s];
-    return h`<span class="freq-l"><span class="sexe">${SEXE[s]}</span> <b class="${x?.derniere ? '' : 'nc'}">${valeur(x?.derniere)}</b>${x?.recent ? h` ${brut(miniCourbe(x.total))} ${tendanceHTML(x.tendance)}` : ''}</span>`;
-  })}<span class="an">naissances en ${insee.edition}</span></span>`;
+    return h`<span class="freq-l"><span class="sexe">${SEXE[s]}</span> <b class="${x?.derniere ? '' : 'nc'}">${valeur(x?.derniere)}</b>${x?.recent ? h` ${brut(miniCourbe(x.total))} ${tendanceHTML(x.tendance)}` : ''}${rangHTML(p, s)}</span>`;
+  })}<span class="an">naissances en ${insee.edition}${I.sexesAffiches(p.genre, f).some((s) => I.rang(insee, p.prenom, s)) ? ` · rang sur ${periode()}` : ''}</span></span>`;
 }
 function prochesListe(p) {
   const l = I.orthographesProches(insee, p.prenom, L.lireTags(p.variantes || ''));
@@ -88,19 +90,21 @@ function filtrer(liste) {
   // Au tri, « non communiqué » (2 naissances ou moins) se place avant 5, sans être un 0 affiché.
   const rare = (p) => val.get(p.id) ?? -1;
   const sc = (p) => L.score(situ(p)) ?? -99;
-  const tris = { alpha, rares: (a, b) => rare(a) - rare(b) || alpha(a, b), courants: (a, b) => rare(b) - rare(a) || alpha(a, b), recents: (a, b) => (b.cree || 0) - (a.cree || 0) || alpha(a, b), score: (a, b) => sc(b) - sc(a) || alpha(a, b) };
+  const rg = (p) => Math.min(...(p.genre === 'G' || p.genre === 'F' ? [p.genre] : ['G', 'F']).map((s) => I.rang(insee, p.prenom, s)?.rang ?? 1e6));
+  const tris = { alpha, rang: (a, b) => rg(a) - rg(b) || alpha(a, b), rares: (a, b) => rare(a) - rare(b) || alpha(a, b), courants: (a, b) => rare(b) - rare(a) || alpha(a, b), recents: (a, b) => (b.cree || 0) - (a.cree || 0) || alpha(a, b), score: (a, b) => sc(b) - sc(a) || alpha(a, b) };
   return liste.filter((p) => (!t || I.plier(p.prenom).includes(t)) && (!filtres.genre || (p.genre || '?') === filtres.genre)
-    && (!filtres.tag || (p.tags || []).includes(filtres.tag)) && (!tr || tr.test(val.get(p.id)))).sort(tris[filtres.tri]);
+    && duTag(p, filtres.tag) && (!tr || tr.test(val.get(p.id)))).sort(tris[filtres.tri]);
 }
 const opt = (v, n, c) => h`<option value="${v}"${v === c ? brut(' selected') : ''}>${n}</option>`;
 const optGenres = (c) => [opt('', 'Tous genres', c), opt('G', 'Garçon', c), opt('F', 'Fille', c), opt('M', 'Mixte', c), opt('?', 'Non précisé', c)];
-const optTags = (c) => [opt('', 'Tous tags', c), ...tousTags().map((t) => opt(t, t, c))];
+const duTag = (p, t) => !t || (t === '@insee' ? p.lot === 'insee' : t === '@idees' ? p.lot !== 'insee' : (p.tags || []).includes(t));
+const optTags = (c) => [opt('', 'Tous tags', c), ...([...D.etat.prenoms.values()].some((p) => p.lot === 'insee') ? [opt('@idees', '★ Nos idées', c), opt('@insee', '★ Ajouts INSEE', c)] : []), ...tousTags().map((t) => opt(t, t, c))];
 const barre = (avecStatut) => h`<div class="barre">
   <input type="search" data-f="texte" value="${filtres.texte}" placeholder="Chercher un prénom" aria-label="Chercher un prénom">
   <div class="selects"><select data-f="genre" aria-label="Genre">${optGenres(filtres.genre)}</select>
   <select data-f="tag" aria-label="Tag">${optTags(filtres.tag)}</select>
   <select data-f="tranche" aria-label="Naissances">${[opt('', `Naissances ${insee.edition}`, filtres.tranche), ...I.TRANCHES.map((t) => opt(t.id, t.nom, filtres.tranche))]}</select>
-  <select data-f="tri" aria-label="Tri">${[['alpha', 'A → Z'], ['rares', 'Rares d’abord'], ['courants', 'Courants d’abord'], ['score', 'Meilleur score'], ['recents', 'Ajout récent']].map(([a, b]) => opt(a, b, filtres.tri))}</select>
+  <select data-f="tri" aria-label="Tri">${[['alpha', 'A → Z'], ['rang', `Rang ${periode()}`], ['rares', 'Rares d’abord'], ['courants', 'Courants d’abord'], ['score', 'Meilleur score'], ['recents', 'Ajout récent']].map(([a, b]) => opt(a, b, filtres.tri))}</select>
   ${avecStatut ? h`<select data-f="statut" aria-label="Statut">${[opt('actifs', 'En lice', filtres.statut), opt('archives', 'Écartés', filtres.statut)]}</select>` : ''}</div></div>`;
 const listeHTML = (l, vide) => (l.length ? h`<p class="compte">${plur(l.length, 'prénom')}</p><ul class="liste">${l.map(rangee)}</ul>` : h`<p class="vide">${vide}</p>`);
 
@@ -158,7 +162,10 @@ const vues = {
     return h`<p><button class="lien" data-a="retour">← Retour</button></p><header class="tete"><h1>Ajouter des prénoms</h1></header><form data-form="ajout">
       <label>Un ou plusieurs prénoms<textarea name="liste" rows="8" required placeholder="Un par ligne, ou séparés par des virgules"></textarea></label><p id="apercu" class="doux" role="status"></p>
       <label>Genre<select name="genre">${[opt('', 'Non précisé'), opt('G', 'Garçon'), opt('F', 'Fille'), opt('M', 'Mixte')]}</select></label>
-      <label>Tags, séparés par des virgules<input name="tags"></label><label>Source de l’idée<input name="source"></label><button class="btn plein">Ajouter</button></form>`;
+      <label>Tags, séparés par des virgules<input name="tags"></label><label>Source de l’idée<input name="source"></label><button class="btn plein">Ajouter</button></form>
+      <section><h2>Les plus donnés en France</h2><p>Ajoute les prénoms les plus donnés sur ${periode()}, filles et garçons. Ceux du catalogue ne sont pas modifiés.</p>
+        <form data-form="top"><label>Combien par sexe<select name="n">${[100, 200, 300, 500].map((n) => opt(String(n), `Les ${n} premiers`, '200'))}</select></label><button class="btn plein">Ajouter ces prénoms</button></form>
+        ${aRetirer().length ? h`<p>${plur(aRetirer().length, 'ajout INSEE sans vote', 'ajouts INSEE sans vote')}.</p><button class="btn" data-a="retirerlot">Les retirer</button>` : ''}</section>`;
   },
   reglages() {
     const e = D.etat, STAT = { local: 'Données sur cet appareil seulement', connexion: 'Connexion en cours…', synchro: 'Synchronisé', envoi: 'Envoi en attente', horsligne: 'Hors ligne : vos votes partiront au retour du réseau', erreur: 'Erreur' };
@@ -193,12 +200,16 @@ function choixProfil() {
   return h`<header class="fiche-tete"><h1 class="grand">Qui êtes-vous ?</h1></header><div class="bas">${['p1', 'p2'].map((q) => h`<button class="btn plein" data-a="profil" data-v="${q}">${nomDe(q)}</button>`)}</div>`;
 }
 
+function rangDetail(p, s) {
+  const r = I.rang(insee, p.prenom, s);
+  return r ? h`<p><b>Rang ${r.rang}</b> chez les ${SEXE[s]} sur ${periode()} (≈ ${nb(r.total)} naissances en ${I.NB_RANG} ans)</p>` : h`<p class="doux">Rang : au-delà du ${I.RANG_MAX}e sur ${periode()}.</p>`;
+}
 function frequenceDetail(p) {
   const f = freq(p), sx = I.sexesAffiches(p.genre, f), pr = prochesListe(p);
   return h`${sx.map((s) => {
     const x = f[s];
     if (!x) return h`<h3>${casse(SEXE[s])}</h3><p>Non communiqué : aucune année publiée depuis 1900.</p>`;
-    return h`<h3>${casse(SEXE[s])} : ${valeur(x.derniere)} en ${insee.edition}</h3>
+    return h`<h3>${casse(SEXE[s])} : ${valeur(x.derniere)} en ${insee.edition}</h3>${rangDetail(p, s)}
       ${x.recent ? h`${brut(courbe(x.total, insee.annees, `Naissances de ${SEXE[s]} par an`))}<p>${tendanceHTML(x.tendance, true)}</p>` : h`<p>Non communiqué de ${insee.annees[0]} à ${insee.edition}. Dernière année publiée : ${x.dernier.an} (≈ ${nb(x.dernier.val)}).</p>`}`;
   })}
   <div class="defile"><table><caption>Nombre de naissances par an, « ${p.prenom} » toutes accentuations confondues</caption><thead><tr><th scope="col">Année</th>${sx.map((s) => h`<th scope="col">${casse(SEXE[s])}</th>`)}</tr></thead>
@@ -206,7 +217,7 @@ function frequenceDetail(p) {
   ${sx.filter((s) => f[s]?.graphies.length > 1).map((s) => h`<details><summary>Détail par orthographe (${SEXE[s]})</summary><div class="defile"><table><thead><tr><th scope="col">Année</th>${f[s].graphies.map((g) => h`<th scope="col">${casse(g.graphie)}</th>`)}</tr></thead>
     <tbody>${insee.annees.map((a, i) => [a, i]).reverse().map(([a, i]) => h`<tr><th scope="row">${a}</th>${f[s].graphies.map((g) => h`<td class="${g.v[i] === null ? 'nc' : ''}">${g.v[i] === null ? NC : nb(g.v[i])}</td>`)}</tr>`)}</tbody></table></div><p class="doux">Le total additionne ces chiffres arrondis ; les orthographes non communiquées n’y sont pas comptées.</p></details>`)}
   ${pr.length ? h`<h3>Orthographes proches</h3><p class="doux">Rapprochement automatique, compté à part.</p><ul class="proches">${pr.map((x) => h`<li><b>${x.nom}</b> ${['G', 'F'].filter((s) => x.f[s]?.recent).map((s) => { const y = x.f[s]; return h`<span>${SEXE[s]} : ${y.derniere !== null ? `≈ ${nb(y.derniere)} en ${insee.edition}` : `${NC} en ${insee.edition}, ≈ ${nb(y.dernier.val)} en ${y.dernier.an}`}</span>`; })}${x.f.G?.recent || x.f.F?.recent ? '' : h`<span>${NC} sur les 10 dernières années</span>`}</li>`)}</ul>` : ''}
-  ${aideInsee()}<p class="doux">Source : Insee, Fichier des prénoms, naissances de 1900 à ${insee.edition}.</p>`;
+  ${aideInsee()}<p class="doux">Le rang est calculé par l’app sur ces effectifs arrondis, accentuations réunies : il peut différer un peu du classement annuel de l’INSEE.</p><p class="doux">Source : Insee, Fichier des prénoms, naissances de 1900 à ${insee.edition}.</p>`;
 }
 
 // ---------- Synthèse
@@ -239,9 +250,11 @@ function construireFile() {
   const l = actifs().filter((p) => {
     const s = situ(p);
     return ({ todo: !s.mien || s.aRefaire, nouveaux: !s.mien, refaire: s.aRefaire, tous: true })[rapide.mode]
-      && (!rapide.genre || (p.genre || '?') === rapide.genre) && (!rapide.tag || (p.tags || []).includes(rapide.tag));
+      && (!rapide.genre || (p.genre || '?') === rapide.genre) && duTag(p, rapide.tag);
   }).map((p) => p.id);
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } // ordre au hasard : pas de prénom avantagé
+  const lot = (id) => (D.etat.prenoms.get(id).lot === 'insee' ? 1 : 0);
+  l.sort((a, b) => lot(a) - lot(b)); // vos idées d'abord, les ajouts INSEE ensuite
   Object.assign(rapide, { file: l, i: 0, commentaire: '' });
 }
 const courant = () => { while (rapide.i < rapide.file.length) { const p = D.etat.prenoms.get(rapide.file[rapide.i]); if (p && !p.archive) return p; rapide.i++; } return null; };
@@ -278,7 +291,8 @@ const actions = {
   passer: () => { rapide.i++; rapide.commentaire = ''; rendre(true); },
   precedent: () => { rapide.i = Math.max(0, rapide.i - 1); rapide.commentaire = ''; rendre(true); },
   archiver: (d) => { D.modifierPrenom(d.id, { archive: d.v === '1' }); toast(d.v === '1' ? 'Prénom écarté. Vous le retrouverez dans le catalogue, statut « Écartés ».' : 'Prénom remis en lice.'); rendre(true); },
-  supprimer: (d) => { if (confirm('Supprimer définitivement cette fiche ?')) { D.supprimerPrenom(d.id); location.hash = '#/catalogue'; } },
+  supprimer: (d) => { if (confirm('Supprimer définitivement cette fiche ?')) { D.supprimerPrenoms([d.id]); location.hash = '#/catalogue'; } },
+  retirerlot: () => { const l = aRetirer(); if (confirm(`Retirer ${l.length} prénoms ajoutés depuis l’INSEE et jamais votés ?`)) { D.supprimerPrenoms(l); rapide.file = null; rendre(true); toast(`${plur(l.length, 'prénom retiré', 'prénoms retirés')}.`); } },
   profil: (d) => { cfg.moi = d.v; sauverCfg(); rapide.file = null; location.hash = '#/voter'; rendre(true); },
   inviter: () => copier(`${location.origin}${location.pathname}#${L.creerInvitation(cfg)}`, 'Invitation copiée. Envoyez-la par message privé.'),
   regles: async () => {
@@ -295,9 +309,9 @@ const actions = {
   csvp: () => {
     const an = (s) => insee.annees.map((a) => `${SEXE[s]} ${a} (arrondi à 5)`);
     const der = (p, q) => groupes.get(p.id)?.[q].at(-1);
-    telecharger(`prenoms-${date()}.csv`, L.versCSV([['Prénom', 'Genre', 'Origine', 'Signification', 'Personnes connues', 'Notes', 'Tags', 'Source', 'Écarté', ...['p1', 'p2'].flatMap((q) => [`Dernier vote ${nomDe(q)}`, `Date ${nomDe(q)}`]), ...an('G'), ...an('F')],
+    telecharger(`prenoms-${date()}.csv`, L.versCSV([['Prénom', 'Genre', 'Origine', 'Signification', 'Personnes connues', 'Notes', 'Tags', 'Source', 'Écarté', ...['p1', 'p2'].flatMap((q) => [`Dernier vote ${nomDe(q)}`, `Date ${nomDe(q)}`]), ...an('G'), ...an('F'), `Rang garçons ${periode()}`, `Rang filles ${periode()}`],
       ...tri().map((p) => { const f = freq(p); return [p.prenom, L.GENRES[p.genre || ''], p.origine, p.signification, p.personnes, p.notes, (p.tags || []).join(', '), p.source, p.archive ? 'oui' : 'non',
-        ...['p1', 'p2'].flatMap((q) => { const v = der(p, q); return v ? [L.NOTE[v.note].nom, new Date(v.at).toISOString()] : ['', '']; }), ...['G', 'F'].flatMap((s) => insee.annees.map((_, i) => f[s]?.total[i] ?? NC))]; })]), 'text/csv');
+        ...['p1', 'p2'].flatMap((q) => { const v = der(p, q); return v ? [L.NOTE[v.note].nom, new Date(v.at).toISOString()] : ['', '']; }), ...['G', 'F'].flatMap((s) => insee.annees.map((_, i) => f[s]?.total[i] ?? NC)), ...['G', 'F'].map((s) => I.rang(insee, p.prenom, s)?.rang ?? `au-delà de ${I.RANG_MAX}`)]; })]), 'text/csv');
   },
   csvv: () => telecharger(`votes-${date()}.csv`, L.versCSV([['Date', 'Prénom', 'Votant', 'Vote', 'Commentaire'], ...[...D.etat.votes.values()].sort((a, b) => a.at - b.at).map((v) => [new Date(v.at).toISOString(), D.etat.prenoms.get(v.prenom)?.prenom || v.prenom, nomDe(v.qui), L.NOTE[v.note].nom, v.commentaire])]), 'text/csv'),
   fichier: () => {
@@ -328,6 +342,15 @@ const formulaires = {
     D.modifierPrenom(form.dataset.id, { genre: f.genre, origine: f.origine.trim(), signification: f.signification.trim(), personnes: f.personnes.trim(), notes: f.notes.trim(), source: f.source.trim(), variantes: f.variantes.trim(), tags: L.lireTags(f.tags) });
     toast('Fiche enregistrée.'); rendre(true);
   },
+  top(f) {
+    if (!D.etat.pret) return toast('Attendez la fin de la connexion, puis réessayez.');
+    const cree = Date.now(), vus = new Set();
+    const neufs = I.plusDonnes(insee, +f.n).map((x) => ({ id: L.idPrenom(x.graphie), prenom: casse(x.graphie), genre: x.genre, tags: [], source: `Insee, ${f.n} plus donnés ${periode()}`, lot: 'insee', archive: false, cree }))
+      .filter((p) => !D.etat.prenoms.has(p.id) && !vus.has(p.id) && vus.add(p.id));
+    if (!neufs.length) return toast('Tous ces prénoms sont déjà au catalogue.');
+    D.ajouterPrenoms(neufs); rapide.file = null;
+    toast(`${plur(neufs.length, 'prénom ajouté', 'prénoms ajoutés')}.`); location.hash = '#/catalogue';
+  },
   ajout(f) {
     if (!D.etat.pret) return toast('Attendez la fin de la connexion, puis réessayez.');
     const { neufs } = trierAjout(f.liste), cree = Date.now();
@@ -336,6 +359,7 @@ const formulaires = {
     rapide.file = null; toast(`${plur(neufs.length, 'prénom ajouté', 'prénoms ajoutés')}.`); location.hash = '#/catalogue';
   },
 };
+const aRetirer = () => [...D.etat.prenoms.values()].filter((p) => p.lot === 'insee' && !groupes.has(p.id)).map((p) => p.id);
 const trierAjout = (t) => { const l = L.lireListe(t); return { neufs: l.filter((p) => !D.etat.prenoms.has(p.id)), deja: l.filter((p) => D.etat.prenoms.has(p.id)) }; };
 
 // ---------- Rendu et navigation

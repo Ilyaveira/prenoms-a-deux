@@ -34,6 +34,7 @@ textarea { resize: vertical; }
 .freq { display: block; } .freq-l { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 26px; font-size: .95rem; }
 .freq-l b { font-variant-numeric: tabular-nums; } .sexe { color: var(--doux); font-size: .85rem; min-width: 54px; }
 .nc { color: var(--doux); font-weight: 400 !important; font-style: italic; }
+.rg { border: 1px solid var(--trait); border-radius: 6px; padding: 0 7px; font-size: .82rem; white-space: nowrap; }
 .an, .proche { display: block; font-size: .8rem; } .tendance { font-size: .88rem; white-space: nowrap; } p .tendance { white-space: normal; }
 svg.mini polyline, .serie polyline, .evolution polyline { fill: none; stroke: var(--encre); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .mini .pt, .serie .pt { fill: var(--encre); }
 svg.graphe { display: block; width: 100%; height: auto; max-width: 520px; } .graphe text { font-size: 11px; fill: var(--doux); } .graphe .emoji { font-size: 15px; } .grille line { stroke: var(--trait); }

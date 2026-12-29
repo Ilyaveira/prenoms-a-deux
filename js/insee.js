@@ -25,7 +25,42 @@ export function indexer(data) {
     }
     parNom.get(nom)[sexe === '1' ? 'G' : 'F'].push({ graphie, v, ancien: an ? { an: +an, val: +val } : null });
   }
-  return { annees: data.annees, edition: data.edition, parNom, parCle };
+  return { annees: data.annees, edition: data.edition, parNom, parCle, rangs: { G: classer(parNom, 'G'), F: classer(parNom, 'F') } };
+}
+
+/** Classement par sexe sur les 5 dernières années, accentuations réunies : nom → { rang, total }.
+ *  Calculé ici à partir des effectifs arrondis ; à égalité, même rang. */
+export const NB_RANG = 5, RANG_MAX = 500;
+function classer(parNom, sexe) {
+  const l = [];
+  for (const [nom, e] of parNom) {
+    const total = e[sexe].reduce((a, g) => a + somme(g.v.slice(-NB_RANG)), 0);
+    if (total) l.push({ nom, total });
+  }
+  l.sort((a, b) => b.total - a.total || (a.nom < b.nom ? -1 : 1));
+  const m = new Map();
+  let rang = 0;
+  l.forEach((x, i) => { if (!i || x.total !== l[i - 1].total) rang = i + 1; m.set(x.nom, { rang, total: x.total }); });
+  return m;
+}
+
+/** Rang d'un prénom ; null au-delà de RANG_MAX, où l'arrondi brouille trop l'ordre. */
+export function rang(idx, prenom, sexe) {
+  const r = idx.rangs[sexe].get(plier(prenom));
+  return r && r.rang <= RANG_MAX ? r : null;
+}
+
+/** Les n prénoms les plus donnés de chaque sexe, avec leur accentuation la plus fréquente.
+ *  Un prénom présent dans les deux classements est mixte. */
+export function plusDonnes(idx, n) {
+  const m = new Map();
+  for (const s of ['G', 'F']) for (const [nom, { rang: r }] of idx.rangs[s]) {
+    if (r > n) break;
+    if (m.has(nom)) { m.get(nom).genre = 'M'; continue; }
+    const g = [...idx.parNom.get(nom)[s]].sort((a, b) => somme(b.v.slice(-NB_RANG)) - somme(a.v.slice(-NB_RANG)))[0];
+    m.set(nom, { graphie: g.graphie, genre: s });
+  }
+  return [...m.values()];
 }
 
 function serie(graphies, annees) {

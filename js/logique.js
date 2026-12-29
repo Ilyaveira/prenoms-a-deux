@@ -103,7 +103,7 @@ export function lireSauvegarde(texte) {
     id: idPrenom(p.prenom), prenom: p.prenom.slice(0, 60), genre: ['G', 'F', 'M'].includes(p.genre) ? p.genre : '',
     origine: str(p.origine), signification: str(p.signification), personnes: str(p.personnes), notes: str(p.notes),
     source: str(p.source), variantes: str(p.variantes), tags: Array.isArray(p.tags) ? p.tags.map(String) : [],
-    archive: p.archive === true, cree: Number.isInteger(p.cree) ? p.cree : Date.now(),
+    archive: p.archive === true, ...(p.lot === 'insee' ? { lot: 'insee' } : {}), cree: Number.isInteger(p.cree) ? p.cree : Date.now(),
   }));
   const votes = (d.votes || []).filter((v) => /^[\w-]{8,}$/.test(v.id) && v.prenom && ['p1', 'p2'].includes(v.qui) && NOTE[v.note] && Number.isInteger(v.at))
     .map((v) => ({ id: v.id, prenom: String(v.prenom), qui: v.qui, note: v.note, commentaire: str(v.commentaire).slice(0, 1000), at: v.at }));
