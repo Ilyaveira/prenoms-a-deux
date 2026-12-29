@@ -1,4 +1,6 @@
 // Données partagées. Mode local (cet appareil) ou synchronisé (Firestore, y compris hors ligne).
+import { champsManquants } from './logique.js';
+
 const CLE = 'prenoms.donnees';
 export const etat = { prenoms: new Map(), votes: new Map(), statut: 'local', erreur: '', pret: false };
 let fb = null, refs = null, prevenir = () => {}, arreter = [];
@@ -96,6 +98,12 @@ export function importer(d) {
   const n = { prenoms: d.prenoms.filter((x) => !etat.prenoms.has(x.id)).length, votes: d.votes.filter((x) => !etat.votes.has(x.id)).length };
   completer(d).catch(echec);
   return n;
+}
+/** Enrichissement : remplit les champs vides des fiches présentes, n'ajoute aucun prénom. */
+export function enrichir(d) {
+  const ops = d.prenoms.filter((p) => etat.prenoms.has(p.id)).map((p) => ({ type: 'prenoms', id: p.id, val: champsManquants(etat.prenoms.get(p.id), p) })).filter((o) => Object.keys(o.val).length);
+  if (ops.length) lancer(ops);
+  return ops.length;
 }
 export function supprimerPrenoms(ids) {
   if (!refs) { ids.forEach((id) => etat.prenoms.delete(id)); ecrireLocal(); prevenir(); return; }

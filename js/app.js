@@ -128,7 +128,7 @@ const vues = {
         ${D.etat.prenoms.size ? h`<button class="btn" data-a="toutrevoter">Revoter sur tous les prénoms</button> <a class="btn" href="#/synthese">Voir la synthèse</a>` : h`<a class="btn plein" href="#/ajouter">Ajouter des prénoms</a> <button class="btn" data-a="fichier">Importer un fichier</button>`}</div>`;
     }
     return h`${tete}<article class="carte"><p class="genre">${L.GENRES[p.genre || '']}</p><h2 class="grand">${p.prenom}</h2>
-      ${freqLignes(p)}${p.origine ? h`<p>${p.origine}</p>` : ''}${p.signification ? h`<p>${p.signification}</p>` : ''}
+      ${freqLignes(p)}${p.origine || p.signification ? h`<p class="sens">${[p.origine, p.signification].filter(Boolean).join(' · ')}</p>` : ''}
       ${tagsHTML(p)}<a class="lien" href="#/p/${p.id}">Voir la fiche</a></article>
       ${boutonsVote('voterapide', p.id, null)}
       <textarea data-commentaire rows="1" placeholder="Commentaire facultatif" aria-label="Commentaire facultatif" maxlength="1000">${rapide.commentaire}</textarea>
@@ -149,13 +149,14 @@ const vues = {
       <section><h2>Naissances en France</h2>${frequenceDetail(p)}</section>
       <section><h2>Évolution de nos avis</h2>${histo.length ? h`${brut(evolution(series))}<p class="legende">${series.map((x) => h`<span class="${x.classe}"><i></i>${x.nom}</span>`)}</p>
         <ul class="histo">${histo.map((v) => h`<li><span class="e">${L.NOTE[v.note].emoji}</span><span><b>${nomDe(v.qui)}</b> : ${L.NOTE[v.note].nom} <span class="doux">${jour(v.at)} à ${heure(v.at)}</span>${v.commentaire ? h`<br>${v.commentaire}` : ''}</span></li>`)}</ul>` : h`<p class="doux">Aucun vote à afficher pour l’instant.</p>`}</section>
-      <section><h2>Fiche</h2><form data-form="fiche" data-id="${id}">
+      ${aPropos(p)}
+      <section><details><summary><b>Modifier la fiche</b></summary><form data-form="fiche" data-id="${id}">
         <label>Genre<select name="genre">${[opt('', 'Non précisé', p.genre), opt('G', 'Garçon', p.genre), opt('F', 'Fille', p.genre), opt('M', 'Mixte', p.genre)]}</select></label>
         ${[['origine', 'Origine'], ['signification', 'Signification'], ['personnes', 'Personnes connues'], ['notes', 'Notes libres']].map(([k, n]) => h`<label>${n}<textarea name="${k}" rows="${k === 'notes' ? 3 : 1}">${p[k]}</textarea></label>`)}
         <label>Tags, séparés par des virgules<input name="tags" value="${(p.tags || []).join(', ')}" list="tags"></label>
         <label>Source de l’idée<input name="source" value="${p.source}"></label>
         <label>Autres orthographes à surveiller, séparées par des virgules<input name="variantes" value="${p.variantes}"></label>
-        <button class="btn plein">Enregistrer la fiche</button></form></section>
+        <button class="btn plein">Enregistrer la fiche</button></form></details></section>
       ${p.archive ? '' : h`<section class="bas"><button class="btn" data-a="archiver" data-id="${id}" data-v="1">Écarter ce prénom</button>${g.p1.length + g.p2.length ? '' : h`<button class="btn danger" data-a="supprimer" data-id="${id}">Supprimer</button>`}</section>`}`;
   },
   ajouter() {
@@ -200,6 +201,14 @@ function choixProfil() {
   return h`<header class="fiche-tete"><h1 class="grand">Qui êtes-vous ?</h1></header><div class="bas">${['p1', 'p2'].map((q) => h`<button class="btn plein" data-a="profil" data-v="${q}">${nomDe(q)}</button>`)}</div>`;
 }
 
+function aPropos(p) {
+  if (!p.origine && !p.signification && !p.personnes && !p.notes && !p.source && !p.connus?.length) return h`<section><h2>À propos</h2><p class="doux">Non renseigné.</p></section>`;
+  const bloc = (t, v) => (v ? h`<h3>${t}</h3><p class="texte">${v}</p>` : '');
+  const lien = (nom, url) => (/^https:\/\//.test(url || '') ? h`<a href="${url}" target="_blank" rel="noopener">${nom}</a>` : nom);
+  return h`<section><h2>À propos</h2>${bloc('Origine', p.origine)}${bloc('Signification', p.signification)}
+    ${p.connus?.length || p.personnes ? h`<h3>Personnes connues</h3>${p.personnes ? h`<p class="texte">${p.personnes}</p>` : ''}<ul class="connus">${(p.connus || []).map((c) => h`<li>${lien(c.nom, c.url)}${c.desc ? h`<span class="doux">${c.desc}</span>` : ''}</li>`)}</ul>` : ''}
+    ${bloc('Notes', p.notes)}${bloc('Source de l’idée', p.source)}${p.refs?.length ? h`<p class="doux">Sources : ${p.refs.map((x, i) => h`${i ? ', ' : ''}${lien(x.nom || x.url, x.url)}`)}.</p>` : ''}</section>`;
+}
 function rangDetail(p, s) {
   const r = I.rang(insee, p.prenom, s);
   return r ? h`<p><b>Rang ${r.rang}</b> chez les ${SEXE[s]} sur ${periode()} (≈ ${nb(r.total)} naissances en ${I.NB_RANG} ans)</p>` : h`<p class="doux">Rang : au-delà du ${I.RANG_MAX}e sur ${periode()}.</p>`;
@@ -310,7 +319,7 @@ const actions = {
     const an = (s) => insee.annees.map((a) => `${SEXE[s]} ${a} (arrondi à 5)`);
     const der = (p, q) => groupes.get(p.id)?.[q].at(-1);
     telecharger(`prenoms-${date()}.csv`, L.versCSV([['Prénom', 'Genre', 'Origine', 'Signification', 'Personnes connues', 'Notes', 'Tags', 'Source', 'Écarté', ...['p1', 'p2'].flatMap((q) => [`Dernier vote ${nomDe(q)}`, `Date ${nomDe(q)}`]), ...an('G'), ...an('F'), `Rang garçons ${periode()}`, `Rang filles ${periode()}`],
-      ...tri().map((p) => { const f = freq(p); return [p.prenom, L.GENRES[p.genre || ''], p.origine, p.signification, p.personnes, p.notes, (p.tags || []).join(', '), p.source, p.archive ? 'oui' : 'non',
+      ...tri().map((p) => { const f = freq(p); return [p.prenom, L.GENRES[p.genre || ''], p.origine, p.signification, [p.personnes, ...(p.connus || []).map((c) => `${c.nom}${c.desc ? ` (${c.desc})` : ''}`)].filter(Boolean).join(' ; '), p.notes, (p.tags || []).join(', '), p.source, p.archive ? 'oui' : 'non',
         ...['p1', 'p2'].flatMap((q) => { const v = der(p, q); return v ? [L.NOTE[v.note].nom, new Date(v.at).toISOString()] : ['', '']; }), ...['G', 'F'].flatMap((s) => insee.annees.map((_, i) => f[s]?.total[i] ?? NC)), ...['G', 'F'].map((s) => I.rang(insee, p.prenom, s)?.rang ?? `au-delà de ${I.RANG_MAX}`)]; })]), 'text/csv');
   },
   csvv: () => telecharger(`votes-${date()}.csv`, L.versCSV([['Date', 'Prénom', 'Votant', 'Vote', 'Commentaire'], ...[...D.etat.votes.values()].sort((a, b) => a.at - b.at).map((v) => [new Date(v.at).toISOString(), D.etat.prenoms.get(v.prenom)?.prenom || v.prenom, nomDe(v.qui), L.NOTE[v.note].nom, v.commentaire])]), 'text/csv'),
@@ -319,7 +328,10 @@ const actions = {
     i.type = 'file'; i.accept = '.json,application/json';
     i.onchange = async () => {
       if (!D.etat.pret) return toast('Attendez la fin de la connexion, puis réessayez.');
-      try { const n = D.importer(L.lireSauvegarde(await i.files[0].text())); rapide.file = null; rendre(true); toast(`Import terminé : ${plur(n.prenoms, 'prénom ajouté', 'prénoms ajoutés')}, ${plur(n.votes, 'vote ajouté', 'votes ajoutés')}.`); }
+      try {
+        const d = L.lireSauvegarde(await i.files[0].text());
+        if (d.enrichir) { const k = D.enrichir(d); rendre(true); return toast(k ? `${plur(k, 'fiche complétée', 'fiches complétées')}.` : 'Aucune fiche à compléter.'); }
+        const n = D.importer(d); rapide.file = null; rendre(true); toast(`Import terminé : ${plur(n.prenoms, 'prénom ajouté', 'prénoms ajoutés')}, ${plur(n.votes, 'vote ajouté', 'votes ajoutés')}.`); }
       catch (e) { toast(e instanceof SyntaxError ? 'Fichier illisible : ce n’est pas du JSON.' : e.message); }
     };
     i.click();

@@ -41,6 +41,10 @@ Le **rang** porte sur les 5 dernières années. Il est calculé par l'app sur ce
 
 **Mise à jour annuelle** : onglet **Actions → Mettre à jour les données INSEE → Run workflow**. L'app le rappelle dans ses réglages quand une nouvelle édition est probable. Si l'INSEE change l'adresse ou le format, la mise à jour s'arrête sans rien modifier.
 
+## Origines, significations et personnes connues
+
+Un fichier de sauvegarde qui contient `"enrichir": true` complète les fiches existantes (**Réglages → Importer un JSON**) : il n'ajoute aucun prénom et n'écrase aucun champ déjà rempli. Champs reconnus par fiche : `origine`, `signification`, `connus` (`nom`, `desc`, `url`) et `refs` (`nom`, `url`). Les liens doivent être en `https`. Citez vos sources dans `refs` : elles s'affichent dans la fiche.
+
 ## Développement
 
 Aucune étape de construction. `python3 -m http.server` pour lancer, `npm test` pour les tests. `vendor/firebase.js` est la bibliothèque Firebase 13.5 regroupée avec esbuild.

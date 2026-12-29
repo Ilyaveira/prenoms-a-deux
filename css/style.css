@@ -42,6 +42,7 @@ svg.graphe { display: block; width: 100%; height: auto; max-width: 520px; } .gra
 .p1 polyline { stroke: var(--p1) !important; } .p2 polyline { stroke: var(--p2) !important; stroke-dasharray: 6 4; } .marque { stroke: var(--surf); stroke-width: 2; } .p1 .marque { fill: var(--p1); } .p2 .marque { fill: var(--p2); }
 .legende { display: flex; gap: 18px; font-size: .9rem; } .legende i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; } .legende .p1 i { background: var(--p1); border-radius: 50%; } .legende .p2 i { background: var(--p2); }
 .histo li { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--trait); overflow-wrap: anywhere; } .histo .e { font-size: 1.25rem; }
+.connus { list-style: none; margin: 0; padding: 0; } .connus li { padding: 6px 0; } .connus span { display: block; } .texte { margin: 2px 0; white-space: pre-line; } .sens { font-size: .92rem; margin: 6px 0; }
 .defile { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; } caption { text-align: left; color: var(--doux); font-size: .85rem; padding: 6px 0; } th, td { text-align: right; padding: 6px 8px; border-top: 1px solid var(--trait); white-space: nowrap; } th:first-child { text-align: left; } td.nc { font-size: .88rem; }
 summary { padding: 11px 0; } .proches li { padding: 7px 0; } .proches span { display: block; font-size: .92rem; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; } .tags span { border: 1px solid var(--trait); border-radius: 6px; padding: 1px 8px; font-size: .82rem; }

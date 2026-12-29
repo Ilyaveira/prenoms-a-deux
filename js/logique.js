@@ -99,13 +99,24 @@ export function lireSauvegarde(texte) {
   const d = JSON.parse(texte);
   if (d.format !== 'prenoms-a-deux' || !Array.isArray(d.prenoms)) throw new Error('Ce fichier n’est pas une sauvegarde de l’app.');
   const str = (x) => (typeof x === 'string' ? x : '');
+  const url = (x) => (/^https:\/\//.test(str(x)) ? x : '');
+  const connus = (p) => (Array.isArray(p.connus) ? p.connus.filter((c) => str(c?.nom)).slice(0, 20).map((c) => ({ nom: c.nom, desc: str(c.desc), url: url(c.url) })) : []);
+  const refs = (p) => (Array.isArray(p.refs) ? p.refs.filter((c) => url(c?.url)).slice(0, 10).map((c) => ({ nom: str(c.nom), url: c.url })) : []);
   const prenoms = d.prenoms.filter((p) => idPrenom(str(p.prenom))).map((p) => ({
     id: idPrenom(p.prenom), prenom: p.prenom.slice(0, 60), genre: ['G', 'F', 'M'].includes(p.genre) ? p.genre : '',
     origine: str(p.origine), signification: str(p.signification), personnes: str(p.personnes), notes: str(p.notes),
-    source: str(p.source), variantes: str(p.variantes), tags: Array.isArray(p.tags) ? p.tags.map(String) : [],
+    source: str(p.source), variantes: str(p.variantes), tags: Array.isArray(p.tags) ? p.tags.map(String) : [], connus: connus(p), refs: refs(p),
     archive: p.archive === true, ...(p.lot === 'insee' ? { lot: 'insee' } : {}), cree: Number.isInteger(p.cree) ? p.cree : Date.now(),
   }));
   const votes = (d.votes || []).filter((v) => /^[\w-]{8,}$/.test(v.id) && v.prenom && ['p1', 'p2'].includes(v.qui) && NOTE[v.note] && Number.isInteger(v.at))
     .map((v) => ({ id: v.id, prenom: String(v.prenom), qui: v.qui, note: v.note, commentaire: str(v.commentaire).slice(0, 1000), at: v.at }));
-  return { prenoms, votes };
+  return { prenoms, votes, enrichir: d.enrichir === true };
+}
+
+/** Champs vides d'une fiche que le fichier importé peut remplir. Rien de déjà renseigné n'est touché. */
+export function champsManquants(fiche, p) {
+  const v = {};
+  for (const k of ['origine', 'signification', 'personnes', 'notes', 'source', 'variantes']) if (!fiche[k] && p[k]) v[k] = p[k];
+  for (const k of ['connus', 'refs']) if (!fiche[k]?.length && p[k].length) v[k] = p[k];
+  return v;
 }

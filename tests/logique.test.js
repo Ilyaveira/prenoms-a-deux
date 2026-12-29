@@ -88,3 +88,9 @@ test('sauvegarde : refuse un autre fichier, écarte les votes invalides', () => 
   const d = L.lireSauvegarde(JSON.stringify({ format: 'prenoms-a-deux', prenoms: [{ prenom: 'Zoé' }], votes: [{ id: 'abcdefgh', prenom: 'zoe', qui: 'p3', note: 'aime', at: 1 }] }));
   assert.equal(d.prenoms[0].id, 'zoe'); assert.equal(d.votes.length, 0);
 });
+test('enrichissement : ne remplit que les champs vides, liens https seulement', () => {
+  const d = L.lireSauvegarde(JSON.stringify({ format: 'prenoms-a-deux', enrichir: true, prenoms: [{ prenom: 'Zoé', origine: 'Grecque', signification: 'Vie', connus: [{ nom: 'A', url: 'javascript:alert(1)' }, { nom: 'B', url: 'https://x.fr' }], refs: [{ nom: 'W', url: 'https://w.fr' }, { url: 'ftp://x' }] }] }));
+  assert.equal(d.enrichir, true); assert.equal(d.prenoms[0].connus[0].url, ''); assert.equal(d.prenoms[0].refs.length, 1);
+  const v = L.champsManquants({ origine: 'À moi', connus: [] }, d.prenoms[0]);
+  assert.deepEqual(Object.keys(v).sort(), ['connus', 'refs', 'signification']);
+});
