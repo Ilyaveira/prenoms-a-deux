@@ -132,7 +132,7 @@ const vues = {
         ${D.etat.prenoms.size ? h`<button class="btn" data-a="toutrevoter">Revoter sur tous les prénoms</button> <a class="btn" href="#/synthese">Voir la synthèse</a>` : h`<a class="btn plein" href="#/ajouter">Ajouter des prénoms</a> <button class="btn" data-a="fichier">Importer un fichier</button>`}</div>`;
     }
     return h`${tete}<article class="carte"><p class="genre">${L.GENRES[p.genre || '']}</p><h2 class="grand">${p.prenom}</h2>
-      ${freqLignes(p)}${p.origine || p.signification ? h`<p class="sens">${[p.origine, p.signification].filter(Boolean).join(' · ')}</p>` : p.extrait ? h`<p class="sens deux">${p.extrait}</p>` : ''}
+      ${freqLignes(p)}${origineCarte(p)}
       ${tagsHTML(p)}<a class="lien" href="#/p/${p.id}">Voir la fiche</a></article>
       ${boutonsVote('voterapide', p.id, null)}
       <textarea data-commentaire rows="1" placeholder="Commentaire facultatif" aria-label="Commentaire facultatif" maxlength="1000">${rapide.commentaire}</textarea>
@@ -205,6 +205,13 @@ function choixProfil() {
   return h`<header class="fiche-tete"><h1 class="grand">Qui êtes-vous ?</h1></header><div class="bas">${['p1', 'p2'].map((q) => h`<button class="btn plein" data-a="profil" data-v="${q}">${nomDe(q)}</button>`)}</div>`;
 }
 
+/** Ligne d'origine de la carte de vote : toujours présente, même pour dire qu'aucune source n'a été trouvée. */
+function origineCarte(p) {
+  if (p.origine || p.signification) return h`<p class="sens deux">${[p.origine, p.signification].filter(Boolean).join(' · ')}</p>`;
+  if (p.extrait) return h`<p class="sens deux">${p.extrait}</p>`;
+  if (p.proche) return h`<p class="sens deux"><span class="doux">Orthographe proche, ${p.proche.nom} :</span> ${p.proche.texte}</p>`;
+  return h`<p class="sens doux">${Fi.enAttente(p.id) ? 'Origine en cours de chargement…' : 'Origine non trouvée'}</p>`;
+}
 function aPropos(p) {
   if (!p.origine && !p.signification && !p.personnes && !p.notes && !p.source && !p.connus?.length && !p.extrait && !p.proche) return h`<section><h2>À propos</h2><p class="doux">Non renseigné.</p></section>`;
   const bloc = (t, v) => (v ? h`<h3>${t}</h3><p class="texte">${v}</p>` : '');

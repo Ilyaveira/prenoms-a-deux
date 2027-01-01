@@ -14,6 +14,9 @@ export function charger(ids) {
   }
 }
 
+/** Vrai tant que les fiches de cette initiale ne sont pas arrivées. */
+export const enAttente = (id) => /[a-z]/.test(id[0]) && !lettres.get(id[0]);
+
 /** Fiche affichée : vos champs d'abord, puis ceux de l'app pour ce qui est vide. */
 export function fusionner(p, b) {
   if (!b) return p;
