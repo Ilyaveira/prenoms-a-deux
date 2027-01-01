@@ -37,7 +37,7 @@ Source : Insee, [Fichier des prénoms](https://www.insee.fr/fr/statistiques/8595
 - un prénom donné 2 fois ou moins à un sexe dans l'année n'est pas publié : l'app affiche « non communiqué » ;
 - les accentuations d'un même prénom sont additionnées (total « ≈ ») et détaillées dans la fiche ; les autres orthographes proches sont montrées à part.
 
-Le **rang** porte sur les 5 dernières années. Il est calculé par l'app sur ces effectifs arrondis, accentuations réunies, et n'est plus affiché au-delà du 500e. **Catalogue → Ajouter → Les plus donnés en France** ajoute les 200 premiers de chaque sexe (ou 100, 300, 500).
+Le **rang** affiché à côté des naissances porte sur la dernière année ; la fiche donne aussi celui des 5 dernières années cumulées. Il est calculé par l'app sur ces effectifs arrondis, accentuations réunies, et n'est plus affiché au-delà du 500e. **Catalogue → Ajouter → Les plus donnés en France** ajoute les 200 premiers de chaque sexe (ou 100, 300, 500).
 
 **Mise à jour annuelle** : onglet **Actions → Mettre à jour les données INSEE → Run workflow**. L'app le rappelle dans ses réglages quand une nouvelle édition est probable. Si l'INSEE change l'adresse ou le format, la mise à jour s'arrête sans rien modifier.
 

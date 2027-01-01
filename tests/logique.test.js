@@ -113,3 +113,11 @@ test('Fiches de l’app : elles complètent sans remplacer la saisie', () => {
   assert.equal(fusionner({ id: 'x' }, { v: ['Lina', 'De…'] }).proche.nom, 'Lina');
   assert.equal(fusionner(mien, undefined), mien);
 });
+
+test('rang de la dernière année : cohérent avec les naissances affichées', () => {
+  assert.ok(I.rangAn(idx, 'Alphonse', 'G').rang < (I.rangAn(idx, 'Quentin', 'G')?.rang ?? Infinity));
+  for (const s of ['G', 'F']) { // plus de naissances dans l'année = meilleur rang, pour tous les prénoms
+    const l = [...idx.rangsAn[s]].map(([nom, r]) => [I.frequence(idx, nom)[s].derniere, r.rang]).sort((a, b) => a[1] - b[1]);
+    l.forEach((x, i) => { if (i) assert.ok(x[0] === l[i - 1][0] ? x[1] === l[i - 1][1] : x[0] < l[i - 1][0]); });
+  }
+});
