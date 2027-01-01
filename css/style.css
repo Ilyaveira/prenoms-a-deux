@@ -23,8 +23,8 @@ button, select, summary { cursor: pointer; }
 label { display: block; margin: 12px 0; font-size: .9rem; color: var(--doux); }
 input, select, textarea { display: block; width: 100%; min-height: 44px; padding: 9px 11px; margin-top: 4px; border: 1px solid var(--trait); border-radius: 10px; background: var(--surf); color: var(--encre); font-size: 16px; }
 textarea { resize: vertical; }
-.selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 0 4px; } .selects select { margin: 0; padding: 6px 8px; text-overflow: ellipsis; } .selects select:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.selects.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); } .selects.trois select:last-child { grid-column: auto; }
+.selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px 0 4px; } .selects select { margin: 0; padding: 6px 8px; text-overflow: ellipsis; } .selects > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.selects.trois { grid-template-columns: repeat(3, minmax(0, 1fr)); } .selects.trois > :last-child { grid-column: auto; }
 .barre { margin-bottom: 8px; }
 .liste, .histo, .proches { list-style: none; margin: 0; padding: 0; }
 .liste { background: var(--surf); border-radius: 14px; } .liste li + li { border-top: 1px solid var(--trait); }
@@ -66,3 +66,4 @@ summary { padding: 11px 0; } .proches li { padding: 7px 0; } .proches span { dis
 .parts { display: flex; gap: 2px; height: 22px; border-radius: 4px; overflow: hidden; } .parts i { min-width: 3px; } .detail { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .92rem; } .detail i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
 .n-adore { background: var(--pos2); } .n-aime { background: var(--pos1); } .n-ouvert { background: var(--mil); } .n-plutotpas { background: var(--neg1); } .n-non { background: var(--neg2); } .n-veto { background: var(--neg3); }
 .deux { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.filtre { font-size: .95rem; padding: 6px 12px; white-space: nowrap; } .filtre[aria-pressed=true] { background: var(--action); color: var(--surAction); border-color: var(--action); } .tete .filtre { min-height: 40px; } .tete .doux { margin-left: auto; white-space: nowrap; }

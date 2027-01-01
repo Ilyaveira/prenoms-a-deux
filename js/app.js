@@ -24,16 +24,15 @@ try { cfg = JSON.parse(localStorage.getItem(CLE_CFG)); } catch { /* réglages il
 const sauverCfg = () => localStorage.setItem(CLE_CFG, JSON.stringify(cfg));
 
 let insee = null, groupes = new Map(), dernierToast, invitationUrl = '';
-const filtres = { texte: '', genre: '', tag: '', tranche: '', tri: 'alpha', statut: 'actifs' };
+const filtres = { texte: '', genre: '', lot: '', tranche: '', tri: 'alpha', statut: 'actifs' };
 let ongletSynthese = 'consensus', vueSynthese = 'apercu', caseOuverte = '';
-const rapide = { mode: 'todo', genre: '', tag: '', file: null, i: 0, commentaire: '' };
+const rapide = { mode: 'todo', genre: '', lot: '', file: null, i: 0, commentaire: '' };
 
 const nomDe = (qui) => cfg.profils[qui === 'p1' ? 0 : 1];
 const moi = () => cfg.moi;
 const sigle = (qui) => L.sigles(cfg.profils)[qui === 'p1' ? 0 : 1];
 const situ = (p) => L.situation(p, groupes.get(p.id), moi(), cfg.semaines);
 const actifs = () => [...D.etat.prenoms.values()].filter((p) => !p.archive);
-const tousTags = () => [...new Set([...D.etat.prenoms.values()].flatMap((p) => p.tags || []))].sort((a, b) => a.localeCompare(b, 'fr'));
 const memoFreq = new Map();
 const freq = (p) => { if (!memoFreq.has(p.prenom)) memoFreq.set(p.prenom, I.frequence(insee, p.prenom)); return memoFreq.get(p.prenom); };
 
@@ -94,20 +93,24 @@ function filtrer(liste) {
   const sc = (p) => L.score(situ(p)) ?? -99;
   const rg = (p) => Math.min(...(p.genre === 'G' || p.genre === 'F' ? [p.genre] : ['G', 'F']).map((s) => I.rang(insee, p.prenom, s)?.rang ?? 1e6));
   const tris = { alpha, rang: (a, b) => rg(a) - rg(b) || alpha(a, b), rares: (a, b) => rare(a) - rare(b) || alpha(a, b), courants: (a, b) => rare(b) - rare(a) || alpha(a, b), recents: (a, b) => (b.cree || 0) - (a.cree || 0) || alpha(a, b), score: (a, b) => sc(b) - sc(a) || alpha(a, b) };
-  return liste.filter((p) => (!t || I.plier(p.prenom).includes(t)) && (!filtres.genre || (p.genre || '?') === filtres.genre)
-    && duTag(p, filtres.tag) && (!tr || tr.test(val.get(p.id)))).sort(tris[filtres.tri]);
+  return liste.filter((p) => (!t || I.plier(p.prenom).includes(t) || (p.tags || []).some((x) => I.plier(x).includes(t))) && (!filtres.genre || (p.genre || '?') === filtres.genre)
+    && duLot(p, filtres.lot) && (!tr || tr.test(val.get(p.id)))).sort(tris[filtres.tri]);
 }
 const opt = (v, n, c) => h`<option value="${v}"${v === c ? brut(' selected') : ''}>${n}</option>`;
-const optGenres = (c) => [opt('', 'Tous genres', c), opt('G', 'Garçon', c), opt('F', 'Fille', c), opt('M', 'Mixte', c), opt('?', 'Non précisé', c)];
-const duTag = (p, t) => !t || (t === '@insee' ? p.lot === 'insee' : t === '@idees' ? p.lot !== 'insee' : (p.tags || []).includes(t));
-const optTags = (c) => [opt('', 'Tous tags', c), ...([...D.etat.prenoms.values()].some((p) => p.lot === 'insee') ? [opt('@idees', '★ Nos idées', c), opt('@insee', '★ Ajouts INSEE', c)] : []), ...tousTags().map((t) => opt(t, t, c))];
+const optGenres = (c) => [opt('', 'Genre', c), opt('G', 'Garçon', c), opt('F', 'Fille', c), opt('M', 'Mixte', c), opt('?', 'Non précisé', c)];
+const duLot = (p, t) => !t || (p.lot === 'insee') === (t === 'insee');
+const selLot = (attr, c) => h`<select ${brut(attr)} aria-label="Provenance">${[opt('', 'Liste', c), opt('idees', 'Nos idées', c), opt('insee', 'Ajouts INSEE', c)]}</select>`;
+/** Vetos exclus : le mien, ou celui de l'autre s'il m'est déjà dévoilé. Un veto encore masqué reste proposé, sans quoi on le devinerait. */
+const sansVeto = (ou) => (ou === 'vote' ? cfg.vetosVote !== true : cfg.vetosCatalogue === false);
+const estVeto = (p) => situ(p).categorie === 'veto';
+const boutonVeto = (ou) => h`<button class="btn filtre" data-a="vetos" data-v="${ou}" aria-pressed="${sansVeto(ou) ? 'true' : 'false'}">Sans les vetos</button>`;
 const barre = (avecStatut) => h`<div class="barre">
   <input type="search" data-f="texte" value="${filtres.texte}" placeholder="Chercher un prénom" aria-label="Chercher un prénom">
   <div class="selects"><select data-f="genre" aria-label="Genre">${optGenres(filtres.genre)}</select>
-  <select data-f="tag" aria-label="Tag">${optTags(filtres.tag)}</select>
+  ${selLot('data-f="lot"', filtres.lot)}
   <select data-f="tranche" aria-label="Naissances">${[opt('', `Naissances ${insee.edition}`, filtres.tranche), ...I.TRANCHES.map((t) => opt(t.id, t.nom, filtres.tranche))]}</select>
   <select data-f="tri" aria-label="Tri">${[['alpha', 'A → Z'], ['rang', `Rang ${periode()}`], ['rares', 'Rares d’abord'], ['courants', 'Courants d’abord'], ['score', 'Meilleur score'], ['recents', 'Ajout récent']].map(([a, b]) => opt(a, b, filtres.tri))}</select>
-  ${avecStatut ? h`<select data-f="statut" aria-label="Statut">${[opt('actifs', 'En lice', filtres.statut), opt('archives', 'Écartés', filtres.statut)]}</select>` : ''}</div></div>`;
+  ${avecStatut ? h`<select data-f="statut" aria-label="Statut">${[opt('actifs', 'En lice', filtres.statut), opt('archives', 'Écartés', filtres.statut)]}</select>${boutonVeto('catalogue')}` : ''}</div></div>`;
 const listeHTML = (l, vide) => (l.length ? h`<p class="compte">${plur(l.length, 'prénom')}</p><ul class="liste">${l.map(rangee)}</ul>` : h`<p class="vide">${vide}</p>`);
 
 // ---------- Vues
@@ -118,22 +121,22 @@ const vues = {
   synthese() {
     const bouton = (v, n) => h`<button data-a="vuesynthese" data-v="${v}" aria-pressed="${v === vueSynthese}">${n}</button>`;
     return h`<header class="tete"><h1>Synthèse</h1><div class="bascule" role="group" aria-label="Présentation">${bouton('apercu', 'Aperçu')}${bouton('listes', 'Listes')}</div></header>
-      ${vueSynthese === 'apercu' ? h`<div class="selects"><select data-f="genre" aria-label="Genre">${optGenres(filtres.genre)}</select><select data-f="tag" aria-label="Tag">${optTags(filtres.tag)}</select></div>`
+      ${vueSynthese === 'apercu' ? h`<div class="selects"><select data-f="genre" aria-label="Genre">${optGenres(filtres.genre)}</select>${selLot('data-f="lot"', filtres.lot)}</div>`
       : h`<div class="puces" role="group" aria-label="Vues">${VUES.map((v) => h`<button data-a="onglet" data-v="${v.id}" aria-pressed="${v.id === ongletSynthese}">${v.nom} <b>${v.liste().length}</b></button>`)}</div>${barre(false)}`}<div id="liste">${contenuListe()}</div>`;
   },
   voter() {
     if (!rapide.file) construireFile();
     const p0 = courant(), p = p0 && Fi.complet(p0);
-    const tete = h`<header class="tete"><h1>Vote rapide</h1><span class="doux">${rapide.file.length ? `${Math.min(rapide.i + 1, rapide.file.length)} / ${rapide.file.length}` : ''}</span></header>
+    const tete = h`<header class="tete"><h1>Vote rapide</h1><span class="doux">${rapide.file.length ? `${Math.min(rapide.i + 1, rapide.file.length)} / ${rapide.file.length}` : ''}</span>${boutonVeto('vote')}</header>
       <div class="selects trois"><select data-r="mode" aria-label="Prénoms à voter">${[['todo', 'À voter'], ['nouveaux', 'Jamais votés'], ['refaire', 'À réévaluer'], ['tous', 'Tous']].map(([a, b]) => opt(a, b, rapide.mode))}</select>
-      <select data-r="genre" aria-label="Genre">${optGenres(rapide.genre)}</select><select data-r="tag" aria-label="Tag">${optTags(rapide.tag)}</select></div>`;
+      <select data-r="genre" aria-label="Genre">${optGenres(rapide.genre)}</select>${selLot('data-r="lot"', rapide.lot)}</div>`;
     if (!p) {
-      return h`${tete}<div class="fini"><p>${D.etat.prenoms.size ? 'Rien à voter dans cette sélection.' : 'Le catalogue est vide.'}</p>
-        ${D.etat.prenoms.size ? h`<button class="btn" data-a="toutrevoter">Revoter sur tous les prénoms</button> <a class="btn" href="#/synthese">Voir la synthèse</a>` : h`<a class="btn plein" href="#/ajouter">Ajouter des prénoms</a> <button class="btn" data-a="fichier">Importer un fichier</button>`}</div>`;
+      return h`${tete}<div class="fini"><p>${D.etat.prenoms.size ? 'Rien à voter dans cette sélection.' : 'Le catalogue est vide.'}</p>${D.etat.prenoms.size && rapide.mode === 'refaire' ? h`<p class="doux">${aideRefaire()}</p>` : ''}
+        ${D.etat.prenoms.size ? h`${rapide.genre || rapide.lot ? h`<button class="btn plein" data-a="effacer">Effacer les filtres</button> ` : ''}<button class="btn" data-a="toutrevoter">Revoter sur tous les prénoms</button> <a class="btn" href="#/synthese">Voir la synthèse</a>` : h`<a class="btn plein" href="#/ajouter">Ajouter des prénoms</a> <button class="btn" data-a="fichier">Importer un fichier</button>`}</div>`;
     }
     return h`${tete}<article class="carte"><p class="genre">${L.GENRES[p.genre || '']}</p><h2 class="grand">${p.prenom}</h2>
       ${freqLignes(p)}${origineCarte(p)}
-      ${tagsHTML(p)}<a class="lien" href="#/p/${p.id}">Voir la fiche</a></article>
+      <a class="lien" href="#/p/${p.id}">Voir la fiche</a></article>
       ${boutonsVote('voterapide', p.id, null)}
       <textarea data-commentaire rows="1" placeholder="Commentaire facultatif" aria-label="Commentaire facultatif" maxlength="1000">${rapide.commentaire}</textarea>
       <div class="bas"><button class="btn" data-a="precedent"${rapide.i ? '' : brut(' disabled')}>Précédent</button><button class="btn" data-a="passer">Passer</button></div>`;
@@ -177,7 +180,7 @@ const vues = {
     const attendu = new Date() >= new Date(insee.edition + 2, 7, 1);
     return h`<header class="tete"><h1>Réglages</h1></header>
       <section><h2>Profil</h2><label>J’utilise cet appareil en tant que<select data-c="moi">${[opt('p1', cfg.profils[0], cfg.moi), opt('p2', cfg.profils[1], cfg.moi)]}</select></label>
-        <label>Réévaluer un vote après (semaines)<input type="number" data-c="semaines" min="1" max="104" inputmode="numeric" value="${cfg.semaines}"></label><p class="doux">Ce délai ne vaut que pour cet appareil.</p></section>
+        <label>Réévaluer un vote après (semaines)<input type="number" data-c="semaines" min="1" max="104" inputmode="numeric" value="${cfg.semaines}"></label><p class="doux">Passé ce délai, un prénom revient dans « À voter » et « À réévaluer ». Le délai ne vaut que pour cet appareil.</p></section>
       <section><h2>Synchronisation</h2><p><b>${STAT[e.statut]}</b></p>${e.erreur ? h`<p class="alerte">${e.erreur}</p><div class="bas"><button class="btn plein" data-a="recharger">Réessayer</button>${cfg.firebase ? h`<button class="btn" data-a="delier">Changer la configuration</button>` : ''}</div>` : ''}
         ${cfg.firebase ? h`<p>Pour relier un autre appareil, envoyez-lui l’invitation. Elle contient votre code secret : ne la partagez qu’entre vous.</p>
           <div class="bas"><button class="btn plein" data-a="inviter">Copier l’invitation</button><button class="btn" data-a="regles">Copier les règles Firebase</button></div>`
@@ -205,6 +208,7 @@ function choixProfil() {
   return h`<header class="fiche-tete"><h1 class="grand">Qui êtes-vous ?</h1></header><div class="bas">${['p1', 'p2'].map((q) => h`<button class="btn plein" data-a="profil" data-v="${q}">${nomDe(q)}</button>`)}</div>`;
 }
 
+const aideRefaire = () => `Un prénom arrive ici ${plur(cfg.semaines, 'semaine')} après votre dernier vote. L’avis de l’autre est alors masqué jusqu’à votre nouveau vote. Ce délai se change dans les réglages.`;
 /** Ligne d'origine de la carte de vote : toujours présente, même pour dire qu'aucune source n'a été trouvée. */
 function origineCarte(p) {
   if (p.origine || p.signification) return h`<p class="sens deux">${[p.origine, p.signification].filter(Boolean).join(' · ')}</p>`;
@@ -249,17 +253,17 @@ const VUES = [
   { id: 'veto', nom: 'Vetos', liste: cat('veto'), aide: 'Le dernier vote de l’un de vous est un veto.', vide: 'Aucun veto visible.' },
   { id: 'amoi', nom: 'À moi de voter', liste: cat('amoi'), aide: 'Vous n’avez pas encore évalué ces prénoms.', vide: 'Vous avez voté partout.' },
   { id: 'alautre', nom: 'En attente', liste: cat('alautre'), aide: 'L’autre personne n’a pas encore évalué ces prénoms.', vide: 'Rien en attente.' },
-  { id: 'refaire', nom: 'À réévaluer', liste: () => actifs().filter((p) => situ(p).aRefaire), vide: 'Tous vos votes sont récents.' },
+  { id: 'refaire', nom: 'À réévaluer', liste: () => actifs().filter((p) => situ(p).aRefaire && !(sansVeto('vote') && estVeto(p))), vide: 'Tous vos votes sont récents.' },
   { id: 'classement', nom: 'Classement', liste: () => actifs().filter((p) => ['consensus', 'desaccord', 'tiede'].includes(situ(p).categorie)), vide: 'Le classement apparaîtra quand vous aurez voté tous les deux.' },
 ];
 function contenuListe() {
   if (route()[0] === 'catalogue') {
-    const base = [...D.etat.prenoms.values()].filter((p) => !!p.archive === (filtres.statut === 'archives'));
+    const base = [...D.etat.prenoms.values()].filter((p) => !!p.archive === (filtres.statut === 'archives') && !(sansVeto('catalogue') && estVeto(p)));
     return listeHTML(filtrer(base), D.etat.prenoms.size ? 'Aucun prénom ne correspond à ces filtres.' : 'Le catalogue est vide. Ajoutez des prénoms ou importez un fichier dans les réglages.');
   }
   if (vueSynthese === 'apercu') return apercu();
   const v = VUES.find((x) => x.id === ongletSynthese), base = v.liste(), masques = actifs().filter((p) => situ(p).categorie === 'masque').length;
-  const aide = v.id === 'refaire' ? `Votre dernier vote date de plus de ${plur(cfg.semaines, 'semaine')}.` : v.id === 'classement' ? 'Somme de vos deux derniers votes : J’adore 2, J’aime bien 1, Pas fermé à l’idée 0, Plutôt pas −1, Non −2. Les vetos sont exclus.' : v.aide;
+  const aide = v.id === 'refaire' ? aideRefaire() : v.id === 'classement' ? 'Somme de vos deux derniers votes : J’adore 2, J’aime bien 1, Pas fermé à l’idée 0, Plutôt pas −1, Non −2. Les vetos sont exclus.' : v.aide;
   const l = filtrer(base);
   if (v.id === 'classement' && filtres.tri === 'alpha') l.sort((a, b) => L.score(situ(b)) - L.score(situ(a)) || a.prenom.localeCompare(b.prenom, 'fr'));
   return h`<p class="doux">${aide}</p>${masques && ['consensus', 'desaccord', 'tiede', 'veto', 'classement'].includes(v.id) ? h`<p class="alerte">${plur(masques, 'prénom masqué', 'prénoms masqués')} : votre vote est à refaire avant de revoir l’avis de ${nomDe(L.autre(moi()))}. <button class="lien" data-a="reevaluer">Réévaluer</button></p>` : ''}
@@ -268,7 +272,7 @@ function contenuListe() {
 
 /** Vue d'ensemble. Seuls les votes déjà dévoilés entrent dans la carte, les coups de cœur et les profils. */
 function apercu() {
-  const l = actifs().filter((p) => (!filtres.genre || (p.genre || '?') === filtres.genre) && duTag(p, filtres.tag)).map((p) => ({ p, s: situ(p) }));
+  const l = actifs().filter((p) => (!filtres.genre || (p.genre || '?') === filtres.genre) && duLot(p, filtres.lot)).map((p) => ({ p, s: situ(p) }));
   if (!l.length) return h`<p class="vide">Aucun prénom dans cette sélection.</p>`;
   const lui = L.autre(moi()), qui = ['p1', 'p2'], vus = l.filter((x) => x.s.sien), rg = (v) => (v.note === 'neutre' ? 'ouvert' : v.note);
   const nom = ({ p }) => h`<a href="#/p/${p.id}">${p.prenom}</a>`;
@@ -308,8 +312,8 @@ function apercu() {
 function construireFile() {
   const l = actifs().filter((p) => {
     const s = situ(p);
-    return ({ todo: !s.mien || s.aRefaire, nouveaux: !s.mien, refaire: s.aRefaire, tous: true })[rapide.mode]
-      && (!rapide.genre || (p.genre || '?') === rapide.genre) && duTag(p, rapide.tag);
+    return !(sansVeto('vote') && s.categorie === 'veto') && ({ todo: !s.mien || s.aRefaire, nouveaux: !s.mien, refaire: s.aRefaire, tous: true })[rapide.mode]
+      && (!rapide.genre || (p.genre || '?') === rapide.genre) && duLot(p, rapide.lot);
   }).map((p) => p.id);
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } // ordre au hasard : pas de prénom avantagé
   const lot = (id) => (D.etat.prenoms.get(id).lot === 'insee' ? 1 : 0);
@@ -317,7 +321,7 @@ function construireFile() {
   Object.assign(rapide, { file: l, i: 0, commentaire: '' });
 }
 const courant = () => { while (rapide.i < rapide.file.length) { const p = D.etat.prenoms.get(rapide.file[rapide.i]); if (p && !p.archive) return p; rapide.i++; } return null; };
-function lancerFile(mode) { rapide.mode = mode; rapide.genre = rapide.tag = ''; rapide.file = null; if (route()[0] === 'voter') rendre(true); else location.hash = '#/voter'; }
+function lancerFile(mode) { rapide.mode = mode; rapide.genre = rapide.lot = ''; rapide.file = null; if (route()[0] === 'voter') rendre(true); else location.hash = '#/voter'; }
 
 function enregistrerVote(id, note, commentaire) {
   const p = D.etat.prenoms.get(id), lui = L.autre(moi()), sien = groupes.get(id)?.[lui].at(-1);
@@ -346,6 +350,8 @@ const actions = {
   versliste: (d) => { vueSynthese = 'listes'; ongletSynthese = d.v; filtres.texte = filtres.tranche = ''; rendre(true); scrollTo(0, 0); },
   case: (d) => { caseOuverte = caseOuverte === d.v ? '' : d.v; $('#liste').innerHTML = ech(contenuListe()); $(`[data-a=case][data-v="${d.v}"]`)?.focus({ preventScroll: true }); },
   onglet: (d) => { ongletSynthese = d.v; rendre(true); },
+  vetos: (d) => { if (d.v === 'vote') { cfg.vetosVote = sansVeto('vote'); rapide.file = null; } else cfg.vetosCatalogue = sansVeto('catalogue'); sauverCfg(); rendre(true); },
+  effacer: () => { rapide.genre = rapide.lot = ''; rapide.file = null; rendre(true); },
   reevaluer: () => lancerFile('refaire'),
   toutrevoter: () => lancerFile('tous'),
   voterapide: (d) => { const c = rapide.commentaire; rapide.i++; rapide.commentaire = ''; enregistrerVote(d.id, d.v, c); rendre(true); },
