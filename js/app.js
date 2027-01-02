@@ -98,16 +98,17 @@ function filtrer(liste) {
 }
 const opt = (v, n, c) => h`<option value="${v}"${v === c ? brut(' selected') : ''}>${n}</option>`;
 const optGenres = (c) => [opt('', 'Genre', c), opt('G', 'Garçon', c), opt('F', 'Fille', c), opt('M', 'Mixte', c), opt('?', 'Non précisé', c)];
-/** Vetos exclus : le mien, ou celui de l'autre s'il m'est déjà dévoilé. Un veto encore masqué reste proposé, sans quoi on le devinerait. */
+/** Case « Exclure les vétos » : retire tout prénom dont le dernier vote de l'un OU de l'autre est un véto,
+ *  même si ce véto est encore masqué. La case peut donc laisser deviner un véto masqué : choix assumé. */
 const sansVeto = (ou) => (ou === 'vote' ? cfg.vetosVote !== true : cfg.vetosCatalogue === false);
-const estVeto = (p) => situ(p).categorie === 'veto';
-const boutonVeto = (ou) => h`<button class="btn filtre" data-a="vetos" data-v="${ou}" aria-pressed="${sansVeto(ou) ? 'true' : 'false'}">Sans les vetos</button>`;
+const aVeto = (p) => L.aVeto(groupes.get(p.id));
+const caseVeto = (ou) => h`<label class="coche"><input type="checkbox" data-veto="${ou}"${sansVeto(ou) ? brut(' checked') : ''}><span>Exclure les vétos</span></label>`;
 const barre = (avecVeto) => h`<div class="barre">
   <input type="search" data-f="texte" value="${filtres.texte}" placeholder="Chercher un prénom" aria-label="Chercher un prénom">
   <div class="selects"><select data-f="genre" aria-label="Genre">${optGenres(filtres.genre)}</select>
   <select data-f="tranche" aria-label="Naissances">${[opt('', `Naissances ${insee.edition}`, filtres.tranche), ...I.TRANCHES.map((t) => opt(t.id, t.nom, filtres.tranche))]}</select>
   <select data-f="tri" aria-label="Tri">${[['alpha', 'A → Z'], ['rang', `Rang ${insee.edition}`], ['rares', 'Rares d’abord'], ['courants', 'Courants d’abord'], ['score', 'Meilleur score'], ['recents', 'Ajout récent']].map(([a, b]) => opt(a, b, filtres.tri))}</select>
-  ${avecVeto ? boutonVeto('catalogue') : ''}</div></div>`;
+  ${avecVeto ? caseVeto('catalogue') : ''}</div></div>`;
 const listeHTML = (l, vide) => (l.length ? h`<p class="compte">${plur(l.length, 'prénom')}</p><ul class="liste">${l.map(rangee)}</ul>` : h`<p class="vide">${vide}</p>`);
 
 // ---------- Vues
@@ -124,9 +125,9 @@ const vues = {
   voter() {
     if (!rapide.file) construireFile();
     const p0 = courant(), p = p0 && Fi.complet(p0);
-    const tete = h`<header class="tete"><h1>Vote rapide</h1><span class="doux">${rapide.file.length ? `${Math.min(rapide.i + 1, rapide.file.length)} / ${rapide.file.length}` : ''}</span>${boutonVeto('vote')}</header>
-      <div class="selects"><select data-r="mode" aria-label="Prénoms à voter">${[['todo', 'À voter'], ['nouveaux', 'Jamais votés'], ['refaire', 'À réévaluer'], ['tous', 'Tous']].map(([a, b]) => opt(a, b, rapide.mode))}</select>
-      <select data-r="genre" aria-label="Genre">${optGenres(rapide.genre)}</select></div>`;
+    const tete = h`<header class="tete"><h1>Vote rapide</h1><span class="doux">${rapide.file.length ? `${Math.min(rapide.i + 1, rapide.file.length)} / ${rapide.file.length}` : ''}</span></header>
+      <div class="selects trois"><select data-r="mode" aria-label="Prénoms à voter">${[['todo', 'À voter'], ['nouveaux', 'Jamais votés'], ['refaire', 'À réévaluer'], ['tous', 'Tous']].map(([a, b]) => opt(a, b, rapide.mode))}</select>
+      <select data-r="genre" aria-label="Genre">${optGenres(rapide.genre)}</select>${caseVeto('vote')}</div>`;
     if (!p) {
       return h`${tete}<div class="fini"><p>${D.etat.prenoms.size ? 'Rien à voter dans cette sélection.' : 'Le catalogue est vide.'}</p>${D.etat.prenoms.size && rapide.mode === 'refaire' ? h`<p class="doux">${aideRefaire()}</p>` : ''}
         ${D.etat.prenoms.size ? h`${rapide.genre ? h`<button class="btn plein" data-a="effacer">Effacer le filtre</button> ` : ''}<button class="btn" data-a="toutrevoter">Revoter sur tous les prénoms</button> <a class="btn" href="#/synthese">Voir la synthèse</a>` : h`<a class="btn plein" href="#/ajouter">Ajouter des prénoms</a> <button class="btn" data-a="fichier">Importer un fichier</button>`}</div>`;
@@ -247,20 +248,20 @@ const VUES = [
   { id: 'consensus', nom: 'Consensus', liste: cat('consensus'), aide: 'Vous aimez tous les deux.', vide: 'Pas encore de prénom aimé par vous deux.' },
   { id: 'desaccord', nom: 'À discuter', liste: cat('desaccord'), aide: 'L’un aime, l’autre penche pour le non.', vide: 'Aucun désaccord marqué.' },
   { id: 'tiede', nom: 'Sans élan', liste: cat('tiede'), aide: 'Ni consensus, ni désaccord : au moins un « pas fermé à l’idée », ou deux avis défavorables.', vide: 'Aucun prénom ici.' },
-  { id: 'veto', nom: 'Vetos', liste: cat('veto'), aide: 'Le dernier vote de l’un de vous est un veto.', vide: 'Aucun veto visible.' },
+  { id: 'veto', nom: 'Vétos', liste: cat('veto'), aide: 'Le dernier vote de l’un de vous est un véto.', vide: 'Aucun véto visible.' },
   { id: 'amoi', nom: 'À moi de voter', liste: cat('amoi'), aide: 'Vous n’avez pas encore évalué ces prénoms.', vide: 'Vous avez voté partout.' },
   { id: 'alautre', nom: 'En attente', liste: cat('alautre'), aide: 'L’autre personne n’a pas encore évalué ces prénoms.', vide: 'Rien en attente.' },
-  { id: 'refaire', nom: 'À réévaluer', liste: () => actifs().filter((p) => situ(p).aRefaire && !(sansVeto('vote') && estVeto(p))), vide: 'Tous vos votes sont récents.' },
+  { id: 'refaire', nom: 'À réévaluer', liste: () => actifs().filter((p) => situ(p).aRefaire && !(sansVeto('vote') && aVeto(p))), vide: 'Tous vos votes sont récents.' },
   { id: 'classement', nom: 'Classement', liste: () => actifs().filter((p) => ['consensus', 'desaccord', 'tiede'].includes(situ(p).categorie)), vide: 'Le classement apparaîtra quand vous aurez voté tous les deux.' },
 ];
 function contenuListe() {
   if (route()[0] === 'catalogue') {
-    const base = [...D.etat.prenoms.values()].filter((p) => (!p.archive || filtres.texte.trim()) && !(sansVeto('catalogue') && estVeto(p)));
+    const base = [...D.etat.prenoms.values()].filter((p) => (!p.archive || filtres.texte.trim()) && !(sansVeto('catalogue') && aVeto(p)));
     return listeHTML(filtrer(base), D.etat.prenoms.size ? 'Aucun prénom ne correspond à ces filtres.' : 'Le catalogue est vide. Ajoutez des prénoms ou importez un fichier dans les réglages.');
   }
   if (vueSynthese === 'apercu') return apercu();
   const v = VUES.find((x) => x.id === ongletSynthese), base = v.liste(), masques = actifs().filter((p) => situ(p).categorie === 'masque').length;
-  const aide = v.id === 'refaire' ? aideRefaire() : v.id === 'classement' ? 'Somme de vos deux derniers votes : J’adore 2, J’aime bien 1, Pas fermé à l’idée 0, Plutôt pas −1, Non −2. Les vetos sont exclus.' : v.aide;
+  const aide = v.id === 'refaire' ? aideRefaire() : v.id === 'classement' ? 'Somme de vos deux derniers votes : J’adore 2, J’aime bien 1, Pas fermé à l’idée 0, Plutôt pas −1, Non −2. Les vétos sont exclus.' : v.aide;
   const l = filtrer(base);
   if (v.id === 'classement' && filtres.tri === 'alpha') l.sort((a, b) => L.score(situ(b)) - L.score(situ(a)) || a.prenom.localeCompare(b.prenom, 'fr'));
   return h`<p class="doux">${aide}</p>${masques && ['consensus', 'desaccord', 'tiede', 'veto', 'classement'].includes(v.id) ? h`<p class="alerte">${plur(masques, 'prénom masqué', 'prénoms masqués')} : votre vote est à refaire avant de revoir l’avis de ${nomDe(L.autre(moi()))}. <button class="lien" data-a="reevaluer">Réévaluer</button></p>` : ''}
@@ -284,7 +285,7 @@ function apercu() {
   const max = Math.max(1, ...[...cases.values()].map((x) => x.length)), ouverte = cases.get(caseOuverte);
   const titre = (k) => { const [a, b] = k.split('|'); return `${nomDe(moi())} : ${L.NOTE[a].nom} · ${nomDe(lui)} : ${L.NOTE[b].nom}`; };
   // Répartition
-  const lignes = [['consensus', 'Consensus'], ['desaccord', 'À discuter'], ['tiede', 'Sans élan'], ['veto', 'Vetos'], ['amoi', 'À moi de voter'], ['alautre', `En attente de ${nomDe(lui)}`], ['masque', 'À réévaluer pour revoir l’avis']]
+  const lignes = [['consensus', 'Consensus'], ['desaccord', 'À discuter'], ['tiede', 'Sans élan'], ['veto', 'Vétos'], ['amoi', 'À moi de voter'], ['alautre', `En attente de ${nomDe(lui)}`], ['masque', 'À réévaluer pour revoir l’avis']]
     .map(([id, n]) => ({ id, n, k: l.filter((x) => x.s.categorie === id).length })).filter((x) => x.k || !['masque', 'veto'].includes(x.id));
   const part = (q, id) => vus.filter((x) => rg(q === moi() ? x.s.mien : x.s.sien) === id).length;
   return h`<section><h2>Où en êtes-vous ?</h2>
@@ -309,7 +310,7 @@ function apercu() {
 function construireFile() {
   const l = actifs().filter((p) => {
     const s = situ(p);
-    return !(sansVeto('vote') && s.categorie === 'veto') && ({ todo: !s.mien || s.aRefaire, nouveaux: !s.mien, refaire: s.aRefaire, tous: true })[rapide.mode]
+    return !(sansVeto('vote') && aVeto(p)) && ({ todo: !s.mien || s.aRefaire, nouveaux: !s.mien, refaire: s.aRefaire, tous: true })[rapide.mode]
       && (!rapide.genre || (p.genre || '?') === rapide.genre);
   }).map((p) => p.id);
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } // ordre au hasard : pas de prénom avantagé
@@ -347,7 +348,6 @@ const actions = {
   versliste: (d) => { vueSynthese = 'listes'; ongletSynthese = d.v; filtres.texte = filtres.tranche = ''; rendre(true); scrollTo(0, 0); },
   case: (d) => { caseOuverte = caseOuverte === d.v ? '' : d.v; $('#liste').innerHTML = ech(contenuListe()); $(`[data-a=case][data-v="${d.v}"]`)?.focus({ preventScroll: true }); },
   onglet: (d) => { ongletSynthese = d.v; rendre(true); },
-  vetos: (d) => { if (d.v === 'vote') { cfg.vetosVote = sansVeto('vote'); rapide.file = null; } else cfg.vetosCatalogue = sansVeto('catalogue'); sauverCfg(); rendre(true); },
   effacer: () => { rapide.genre = ''; rapide.file = null; rendre(true); },
   reevaluer: () => lancerFile('refaire'),
   toutrevoter: () => lancerFile('tous'),
@@ -480,6 +480,11 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.dataset.veto) {
+    if (t.dataset.veto === 'vote') { cfg.vetosVote = !t.checked; rapide.file = null; } else cfg.vetosCatalogue = !t.checked;
+    const ou = t.dataset.veto; sauverCfg(); rendre(true); $(`[data-veto=${ou}]`)?.focus({ preventScroll: true });
+    return;
+  }
   if (t.dataset.c === 'moi') cfg.moi = t.value;
   else if (t.dataset.c === 'semaines') t.value = cfg.semaines = Math.min(104, Math.max(1, Math.round(+t.value) || 8));
   else return;

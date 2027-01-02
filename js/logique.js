@@ -6,7 +6,7 @@ export const NOTES = [
   { id: 'ouvert', emoji: '🤔', nom: 'Pas fermé à l’idée', pts: 0 },
   { id: 'plutotpas', emoji: '😕', nom: 'Plutôt pas', pts: -1 },
   { id: 'non', emoji: '👎', nom: 'Non', pts: -2 },
-  { id: 'veto', emoji: '⛔', nom: 'Veto', pts: -3 },
+  { id: 'veto', emoji: '⛔', nom: 'Véto', pts: -3 },
 ];
 // « Neutre » n'est plus proposé, mais les votes déjà enregistrés restent lisibles tels quels.
 const ANCIENNE = { id: 'neutre', emoji: '😐', nom: 'Neutre', pts: 0 };
@@ -57,6 +57,8 @@ function categorie(p, mien, sien, visible) {
   if (a * b < 0) return 'desaccord';
   return 'tiede';
 }
+/** Vrai si le dernier vote de l'un ou de l'autre est un véto, masqué ou non. */
+export const aVeto = (groupe) => !!groupe && ['p1', 'p2'].some((q) => groupe[q].at(-1)?.note === 'veto');
 export const score = (s) => (s.mien && s.sien ? NOTE[s.mien.note].pts + NOTE[s.sien.note].pts : null);
 
 /** Découpe une liste collée : lignes, virgules ou points-virgules, puces et parenthèses ignorées. */

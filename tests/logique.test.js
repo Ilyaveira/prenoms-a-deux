@@ -121,3 +121,9 @@ test('rang de la dernière année : cohérent avec les naissances affichées', (
     l.forEach((x, i) => { if (i) assert.ok(x[0] === l[i - 1][0] ? x[1] === l[i - 1][1] : x[0] < l[i - 1][0]); });
   }
 });
+
+test('Exclure les vétos : le dernier vote de l’un ou de l’autre suffit', () => {
+  const g = (a, b) => ({ p1: a.map((note) => ({ note })), p2: b.map((note) => ({ note })) });
+  assert.equal(L.aVeto(g(['veto'], [])), true); assert.equal(L.aVeto(g(['adore'], ['aime', 'veto'])), true); assert.equal(L.aVeto(g([], ['veto'])), true);
+  assert.equal(L.aVeto(g(['veto', 'aime'], ['non'])), false); assert.equal(L.aVeto(undefined), false);
+});
